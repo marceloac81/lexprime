@@ -565,14 +565,16 @@ export const Deadlines: React.FC = () => {
                                 let weekday = '';
                                 let isToday = dateStr === todayStr;
                                 const isPast = dateStr < todayStr;
-                                const hasPending = groupItems.some(d => getStatus(d) === 'Pending');
+                                const pendingInGroup = groupItems.filter(d => getStatus(d) === 'Pending').length;
+                                const hasPending = pendingInGroup > 0;
                                 const isDelayed = isPast && hasPending;
 
                                 if (parts.length === 3) {
                                     const [y, m, d] = parts.map(Number);
                                     const dateObj = new Date(y, m - 1, d);
                                     if (!isNaN(dateObj.getTime())) {
-                                        weekday = dateObj.toLocaleDateString('pt-BR', { weekday: 'long' });
+                                        const rawWeekday = dateObj.toLocaleDateString('pt-BR', { weekday: 'long' });
+                                        weekday = rawWeekday ? rawWeekday.charAt(0).toUpperCase() + rawWeekday.slice(1) : '';
                                         formattedDate = dateObj.toLocaleDateString('pt-BR');
                                     }
                                 }
@@ -586,7 +588,16 @@ export const Deadlines: React.FC = () => {
                                             <td colSpan={8} className="py-1.5 px-4">
                                                 <div className="flex items-center gap-3">
                                                     <span className={`text-base ${isToday ? 'font-extrabold' : 'font-bold'}`}>{formattedDate}</span>
-                                                    <span className={`capitalize opacity-80 font-medium text-xs ${isToday ? 'text-black dark:text-white' : ''}`}>{weekday}</span>
+                                                    <span className={`opacity-80 font-medium text-xs ${isToday ? 'text-black dark:text-white' : ''}`}>{weekday}</span>
+                                                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                                                        pendingInGroup > 0
+                                                            ? (theme === 'hybrid' ? 'bg-[#111b21]/50 text-[#aebac1]' : 'bg-black/5 text-slate-600 dark:bg-white/10 dark:text-slate-300')
+                                                            : (theme === 'hybrid' ? 'bg-[#00a884]/15 text-[#00a884]' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300')
+                                                    }`}>
+                                                        {pendingInGroup > 0
+                                                            ? `${pendingInGroup} ${pendingInGroup === 1 ? 'pendente' : 'pendentes'}`
+                                                            : 'Tudo concluído'}
+                                                    </span>
                                                     {isToday && <span className="bg-slate-900 text-amber-400 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse">HOJE</span>}
                                                     {isDelayed && (
                                                     <div className="inline-flex items-center gap-2">
@@ -628,7 +639,7 @@ export const Deadlines: React.FC = () => {
                                                     <td className={`py-1.5 px-4 text-sm font-bold leading-snug ${textStyle}`}>
                                                         {d.title}
                                                     </td>
-                                                    <td className={`py-1.5 px-4 w-[265px] min-w-[265px] max-w-[265px] overflow-hidden ${textStyle}`} title={relatedCase?.number}>
+                                                    <td className={`py-1.5 px-4 w-[265px] min-w-[265px] max-w-[265px] overflow-hidden ${textStyle}`}>
                                                         <div className="text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
                                                             <span>{relatedCase?.number || '-'}</span>
                                                             {relatedCase?.number && (
