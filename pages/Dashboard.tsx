@@ -186,6 +186,7 @@ const LegalNewsCard = () => {
 export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setPage }) => {
   const { theme, isDarkMode, currentUser, setPendingAction, cases, clients, deadlines, appointments, teamMembers } = useStore();
   const [copiedDeadlineId, setCopiedDeadlineId] = React.useState<string | null>(null);
+  const [upcomingScope, setUpcomingScope] = React.useState<'all' | 'mine'>('all');
 
   const handleCopyProcess = (e: React.MouseEvent, processNum: string, deadlineId: string) => {
     e.stopPropagation();
@@ -325,6 +326,16 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
   const myTodayDeadlinesCount = myOpenDeadlines.filter(d => d.dueDate === today).length;
   const myOverdueDeadlinesCount = myOpenDeadlines.filter(d => d.dueDate < today).length;
 
+  const displayedUpcomingDeadlines = (upcomingScope === 'mine' ? myOpenDeadlines : openDeadlines)
+    .filter(d => d.dueDate >= today)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 12);
+
+  const formattedTodayLabel = (() => {
+    const raw = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
+  })();
+
   const next14DaysData: DeadlineDayDatum[] = (() => {
     const shortWeekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
     const base = new Date();
@@ -417,8 +428,8 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
 
             <div className="text-left sm:text-right">
               <p className={`text-[10px] font-bold uppercase tracking-wider leading-none mb-1 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'}`}>Hoje</p>
-              <p className={`text-sm font-bold capitalize leading-tight ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>
-                {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              <p className={`text-sm font-bold leading-tight ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>
+                {formattedTodayLabel}
               </p>
             </div>
           </div>
@@ -595,11 +606,27 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
                         </p>
                         <span className={`text-[10px] whitespace-nowrap ml-2 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'}`}>{new Date(c.lastUpdate).toLocaleDateString()}</span>
                       </div>
-                      <p className={`text-xs mt-0.5 truncate flex items-center gap-1.5 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
-                        <span>Processo: {c.number}</span>
+                      <div className={`text-xs mt-0.5 flex items-center gap-1.5 min-w-0 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
+                        <span className="truncate tabular-nums">{c.number}</span>
+                        {c.number && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyProcess(e, c.number, `recent-${c.id}`)}
+                            title="Copiar número do processo"
+                            className={`shrink-0 p-0.5 rounded transition-colors ${
+                              copiedDeadlineId === `recent-${c.id}`
+                                ? 'text-emerald-600'
+                                : theme === 'hybrid'
+                                  ? 'text-[#8696a0] hover:text-[#e9edef]'
+                                  : 'text-slate-400 hover:text-slate-700'
+                            }`}
+                          >
+                            {copiedDeadlineId === `recent-${c.id}` ? <Check size={12} strokeWidth={3} /> : <Copy size={12} />}
+                          </button>
+                        )}
                         <span className={theme === 'hybrid' ? 'text-[#354751]' : 'text-slate-300 dark:text-slate-600'}>•</span>
-                        <span>{c.court}</span>
-                      </p>
+                        <span className="truncate">{c.court}</span>
+                      </div>
                       <div className="flex items-center gap-2 mt-1.5">
                         <span className={`text-[10px] px-2 py-0.5 rounded border ${
                           theme === 'hybrid' 
@@ -631,19 +658,47 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
 
             {/* Upcoming Deadlines Widget */}
             <div className={`rounded-xl shadow-sm border p-4 md:p-5 ${theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700'}`}>
-              <div className="flex justify-between items-center mb-3">
+              <div className="flex justify-between items-center gap-2 mb-3">
                 <h3 className={`text-base font-bold flex items-center gap-2 ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>
                   <Clock size={17} className={theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'} /> Prazos Próximos
                 </h3>
-                {setPage && (
-                  <button
-                    type="button"
-                    onClick={() => setPage('deadlines')}
-                    className={`text-xs font-semibold inline-flex items-center gap-1 transition-colors ${theme === 'hybrid' ? 'text-[#00a884] hover:text-[#25d366]' : 'text-blue-600 hover:text-blue-700'}`}
-                  >
-                    Ver todos <ChevronRight size={14} />
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  <div className={`inline-flex p-0.5 rounded-lg border text-[10.5px] font-bold ${
+                    theme === 'hybrid' ? 'bg-[#202c33] border-[#354751]' : 'bg-slate-100 border-slate-200'
+                  }`}>
+                    <button
+                      type="button"
+                      onClick={() => setUpcomingScope('all')}
+                      className={`px-2 py-0.5 rounded-md transition-colors ${
+                        upcomingScope === 'all'
+                          ? (theme === 'hybrid' ? 'bg-[#00a884] text-[#111b21]' : 'bg-white text-slate-900 shadow-sm')
+                          : (theme === 'hybrid' ? 'text-[#aebac1] hover:text-white' : 'text-slate-500 hover:text-slate-800')
+                      }`}
+                    >
+                      Todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUpcomingScope('mine')}
+                      className={`px-2 py-0.5 rounded-md transition-colors ${
+                        upcomingScope === 'mine'
+                          ? (theme === 'hybrid' ? 'bg-[#00a884] text-[#111b21]' : 'bg-white text-slate-900 shadow-sm')
+                          : (theme === 'hybrid' ? 'text-[#aebac1] hover:text-white' : 'text-slate-500 hover:text-slate-800')
+                      }`}
+                    >
+                      Meus
+                    </button>
+                  </div>
+                  {setPage && (
+                    <button
+                      type="button"
+                      onClick={() => setPage('deadlines')}
+                      className={`text-xs font-semibold inline-flex items-center gap-0.5 transition-colors ${theme === 'hybrid' ? 'text-[#00a884] hover:text-[#25d366]' : 'text-blue-600 hover:text-blue-700'}`}
+                    >
+                      Ver todos <ChevronRight size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {(overdueDeadlinesCount > 0 || todayDeadlinesCount > 0 || weekDeadlinesCount > 0) && (
@@ -667,14 +722,16 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
               )}
 
               <div className="space-y-3.5">
-                {upcomingDeadlines.length === 0 ? (
+                {displayedUpcomingDeadlines.length === 0 ? (
                   <div className="text-center py-8">
                     <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-2 ${
                       theme === 'hybrid' ? 'bg-[#00a884]/10 text-[#00a884]' : 'bg-green-50 dark:bg-green-900/20 text-green-500'
                     }`}>
                       <CheckCircle2 size={24} />
                     </div>
-                    <p className={`text-sm ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>Tudo em dia!</p>
+                    <p className={`text-sm ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
+                      {upcomingScope === 'mine' ? 'Nenhum prazo atribuído a você.' : 'Tudo em dia!'}
+                    </p>
                   </div>
                 ) : (() => {
                   const SHORT_WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -699,7 +756,7 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
                       barClass: 'border-l-amber-500',
                       headerClass: theme === 'hybrid' ? 'text-amber-300' : 'text-amber-600',
                       dotClass: 'bg-amber-500',
-                      items: upcomingDeadlines.filter(d => d.dueDate === today),
+                      items: displayedUpcomingDeadlines.filter(d => d.dueDate === today),
                     },
                     {
                       key: 'tomorrow',
@@ -709,7 +766,7 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
                       barClass: 'border-l-blue-500',
                       headerClass: theme === 'hybrid' ? 'text-blue-300' : 'text-blue-600',
                       dotClass: 'bg-blue-500',
-                      items: upcomingDeadlines.filter(d => d.dueDate === tomorrow),
+                      items: displayedUpcomingDeadlines.filter(d => d.dueDate === tomorrow),
                     },
                     {
                       key: 'thisWeek',
@@ -719,7 +776,7 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
                       barClass: theme === 'hybrid' ? 'border-l-[#00a884]' : 'border-l-emerald-500',
                       headerClass: theme === 'hybrid' ? 'text-[#00a884]' : 'text-emerald-600',
                       dotClass: theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-emerald-500',
-                      items: upcomingDeadlines.filter(d => d.dueDate > tomorrow && d.dueDate <= thisWeekEnd),
+                      items: displayedUpcomingDeadlines.filter(d => d.dueDate > tomorrow && d.dueDate <= thisWeekEnd),
                     },
                     {
                       key: 'nextWeek',
@@ -729,7 +786,7 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
                       barClass: theme === 'hybrid' ? 'border-l-[#00a884]' : 'border-l-emerald-500',
                       headerClass: theme === 'hybrid' ? 'text-[#00a884]' : 'text-emerald-600',
                       dotClass: theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-emerald-500',
-                      items: upcomingDeadlines.filter(d => d.dueDate > thisWeekEnd && d.dueDate > tomorrow && d.dueDate <= nextWeekEnd),
+                      items: displayedUpcomingDeadlines.filter(d => d.dueDate > thisWeekEnd && d.dueDate > tomorrow && d.dueDate <= nextWeekEnd),
                     },
                     {
                       key: 'later',
@@ -739,7 +796,7 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
                       barClass: theme === 'hybrid' ? 'border-l-[#8696a0]' : 'border-l-slate-300',
                       headerClass: theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500',
                       dotClass: 'bg-slate-400',
-                      items: upcomingDeadlines.filter(d => d.dueDate > nextWeekEnd),
+                      items: displayedUpcomingDeadlines.filter(d => d.dueDate > nextWeekEnd),
                     },
                   ].filter(g => g.items.length > 0);
 
