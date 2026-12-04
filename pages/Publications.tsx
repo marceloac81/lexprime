@@ -108,6 +108,41 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [detailItem, setDetailItem] = useState<DJENItem | null>(null);
     const oabDropdownRef = useRef<HTMLDivElement>(null);
+    const headerRef = useRef<HTMLDivElement>(null);
+    const [headerHeight, setHeaderHeight] = useState(96);
+
+    useEffect(() => {
+        const el = headerRef.current;
+        if (!el) return;
+        const updateHeight = () => setHeaderHeight(el.offsetHeight);
+        updateHeight();
+        if (typeof ResizeObserver !== 'undefined') {
+            const observer = new ResizeObserver(updateHeight);
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
+        window.addEventListener('resize', updateHeight);
+        return () => window.removeEventListener('resize', updateHeight);
+    }, []);
+
+    const applyDatePreset = (preset: 'today' | 'yesterday' | '7days') => {
+        const now = new Date();
+        const toIso = (d: Date) => d.toLocaleDateString('en-CA');
+        if (preset === 'today') {
+            const t = toIso(now);
+            setStartDate(t);
+            setEndDate(t);
+        } else if (preset === 'yesterday') {
+            const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+            const ys = toIso(y);
+            setStartDate(ys);
+            setEndDate(ys);
+        } else {
+            const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+            setStartDate(toIso(s));
+            setEndDate(toIso(now));
+        }
+    };
 
     const markAsRead = (id: string) => {
         setReadItems(prev => {
@@ -520,7 +555,7 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
 
             <div className="publications-main-view">
                 {/* Header - Sticky */}
-                <div className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+                <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -541,7 +576,7 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                                 </div>
                             )}
                         </div>
-                        <p className={`text-sm mt-1 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500 dark:text-slate-400'}`}>Consulte publicações do Diário de Justiça Eletrá´nico Nacional.</p>
+                        <p className={`text-sm mt-1 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500 dark:text-slate-400'}`}>Consulte publicações do Diário de Justiça Eletrônico Nacional.</p>
                     </div>
 
                     <button
@@ -569,10 +604,10 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
             <div className="p-4 md:px-8 pt-2">
 
                 {/* Filters Card */}
-                <div className={`rounded-2xl p-6 border space-y-6 no-print transition-all ${theme === 'hybrid' 
+                <div className={`rounded-2xl p-4 border space-y-3 no-print transition-all ${theme === 'hybrid' 
                     ? 'bg-[#2a3942] border-[#354751] shadow-md shadow-black/10' 
-                    : 'bg-white dark:bg-dark-900 border-slate-200 dark:border-dark-800 shadow-xl shadow-slate-200/50 dark:shadow-none'}`}>
-                    <div className="flex flex-wrap lg:flex-nowrap gap-6">
+                    : 'bg-white dark:bg-dark-900 border-slate-200 dark:border-dark-800 shadow-sm'}`}>
+                    <div className="flex flex-wrap lg:flex-nowrap gap-4">
 
                         {/* Multi-select OAB Dropdown with Manual Entry */}
                         <div className="flex-1 w-full md:min-w-[300px] lg:min-w-[480px] flex flex-col gap-1.5" ref={oabDropdownRef}>
@@ -669,8 +704,30 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                         </div>
 
                         {/* Date Range Picker */}
-                        <div className="flex-1 w-full sm:min-w-[180px] flex flex-col gap-1.5">
-                            <span className={`text-[10px] font-bold uppercase tracking-widest ml-1 ${theme === 'hybrid' ? 'text-[#8696a0]' : 'text-slate-400'}`}>Período de Disponibilização</span>
+                        <div className="flex-1 w-full sm:min-w-[210px] flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className={`text-[10px] font-bold uppercase tracking-widest ml-1 ${theme === 'hybrid' ? 'text-[#8696a0]' : 'text-slate-400'}`}>Período</span>
+                                <div className="flex items-center gap-1">
+                                    {([
+                                        { id: 'today', label: 'Hoje' },
+                                        { id: 'yesterday', label: 'Ontem' },
+                                        { id: '7days', label: '7 dias' },
+                                    ] as const).map(preset => (
+                                        <button
+                                            key={preset.id}
+                                            type="button"
+                                            onClick={() => applyDatePreset(preset.id)}
+                                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
+                                                theme === 'hybrid'
+                                                    ? 'bg-[#202c33] text-[#aebac1] hover:text-[#00a884]'
+                                                    : 'bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700'
+                                            }`}
+                                        >
+                                            {preset.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
                             <DateRangePicker
                                 startDate={startDate}
                                 endDate={endDate}
@@ -703,57 +760,38 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                                 {/* Translucent Blur Background */}
                                 <div className={`absolute inset-0 backdrop-blur-[2px] ${theme === 'hybrid' ? 'bg-dark-950/40' : 'bg-white/40'}`} />
                                 
-                                {/* HUD Popup */}
+                                {/* Executive Loading Card */}
                                 <motion.div
-                                    initial={{ scale: 0.9, y: 20 }}
-                                    animate={{ scale: 1, y: 0 }}
-                                    exit={{ scale: 0.9, y: 20 }}
-                                    className={`relative z-40 w-full max-w-md p-8 rounded-2xl border shadow-2xl overflow-hidden ${theme === 'hybrid' ? 'bg-[#202c33] border-emerald-500/30 shadow-black' : 'bg-white border-blue-200 shadow-blue-500/10'}`}
+                                    initial={{ scale: 0.96, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    exit={{ scale: 0.96, opacity: 0 }}
+                                    className={`relative z-40 w-full max-w-sm p-6 rounded-2xl border shadow-xl ${theme === 'hybrid' ? 'bg-[#202c33] border-[#354751]' : 'bg-white border-slate-200'}`}
                                 >
-                                    {/* Scanning Laser Line */}
-                                    <motion.div 
-                                        className="absolute left-0 right-0 h-[2px] z-10 bg-blue-400 shadow-[0_0_15px_rgba(96,165,250,0.8)]"
-                                        animate={{ top: ['0%', '100%', '0%'] }}
-                                        transition={{ duration: 2.5, repeat: Infinity, ease: "linear" }}
-                                    />
-
-                                    <div className="flex flex-col items-center text-center space-y-6">
-                                        <div className={`p-4 rounded-full ${theme === 'hybrid' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-50 text-blue-600'}`}>
-                                            <Cpu size={32} className="animate-pulse" />
+                                    <div className="flex flex-col items-center text-center space-y-4">
+                                        <div className={`p-3 rounded-full ${theme === 'hybrid' ? 'bg-[#00a884]/15 text-[#00a884]' : 'bg-blue-50 text-blue-600'}`}>
+                                            <Loader2 size={24} className="animate-spin" />
                                         </div>
 
-                                        <div className="space-y-2 w-full">
-                                            <div className={`text-[10px] font-mono font-bold uppercase tracking-[0.3em] ${theme === 'hybrid' ? 'text-emerald-500/70' : 'text-blue-500/70'}`}>
-                                                {scanStatus === 'connecting' ? 'Establishing link...' : 'SYNC_DJEN_API_ACTIVE'}
-                                            </div>
-                                            <div className={`text-sm font-mono font-bold ${theme === 'hybrid' ? 'text-emerald-400' : 'text-blue-700'}`}>
-                                                {scanStatus === 'connecting' ? (
-                                                    <DecodingText text="INITIATING SECURE CONNECTION..." />
-                                                ) : (
-                                                    <div className="flex flex-col gap-1">
-                                                        <DecodingText text={`QUERYING OAB: ${selectedOabs.join(', ')}`} />
-                                                        {scannedOabs.length > 0 && (
-                                                            <div className="text-[10px] opacity-60">
-                                                                Completado: {scannedOabs.length}/{selectedOabs.length}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
+                                        <div className="space-y-1 w-full">
+                                            <p className={`text-sm font-bold ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900'}`}>
+                                                {scanStatus === 'connecting' ? 'Conectando ao DJEN...' : 'Consultando publicações no DJEN...'}
+                                            </p>
+                                            <p className={`text-xs ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
+                                                {scannedOabs.length > 0
+                                                    ? `Verificando OABs (${scannedOabs.length}/${selectedOabs.length})`
+                                                    : `Buscando registros para ${selectedOabs.length} ${selectedOabs.length === 1 ? 'OAB' : 'OABs'}`}
+                                            </p>
                                         </div>
 
-                                        {/* Progress Bar Container */}
-                                        <div className="w-full space-y-2">
-                                            <div className="h-1.5 w-full bg-slate-100 dark:bg-dark-900 rounded-full overflow-hidden border border-slate-200/50 dark:border-slate-700/50">
-                                                <motion.div 
-                                                    className={`h-full ${theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-blue-600'}`}
-                                                    initial={{ width: 0 }}
-                                                    animate={{ width: `${scanProgress}%` }}
-                                                    transition={{ duration: 0.5 }}
+                                        <div className="w-full space-y-1.5">
+                                            <div className={`h-1.5 w-full rounded-full overflow-hidden ${theme === 'hybrid' ? 'bg-[#2a3942]' : 'bg-slate-100'}`}>
+                                                <div
+                                                    className={`h-full rounded-full transition-all duration-300 ${theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-blue-600'}`}
+                                                    style={{ width: `${scanProgress}%` }}
                                                 />
                                             </div>
-                                            <div className="flex justify-between items-center text-[10px] font-mono text-slate-400">
-                                                <span>PROGRESS_DATA</span>
+                                            <div className={`flex justify-between items-center text-[11px] font-medium tabular-nums ${theme === 'hybrid' ? 'text-[#8696a0]' : 'text-slate-400'}`}>
+                                                <span>Progresso</span>
                                                 <span>{scanProgress}%</span>
                                             </div>
                                         </div>
@@ -813,7 +851,7 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                         </div>
 
                         {/* Desktop Table View */}
-                        <div className={`hidden lg:block rounded-xl border overflow-hidden ${theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-200'}`}>
+                        <div className={`hidden lg:block rounded-xl border ${theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-200'}`}>
                             <table className="w-full table-fixed text-sm">
                                 <colgroup>
                                     <col style={{ width: '3%' }} />
@@ -825,7 +863,7 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                                     <col style={{ width: '10%' }} />
                                     <col style={{ width: '10%' }} />
                                 </colgroup>
-                                <thead>
+                                <thead className="sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                                     <tr className={`text-xs font-bold uppercase tracking-widest border-b ${theme === 'hybrid' ? 'bg-[#202c33] text-[#8696a0] border-[#354751]' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
                                         <th className="pl-3 py-3 text-center">#</th>
                                         <th className="pl-1 py-3 text-center">
@@ -900,16 +938,13 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                                                         </span>
                                                         <button
                                                             onClick={(e) => handleCopy(e, formatCNJ(item.numero_processo), item.id + '-proc')}
-                                                            className={`shrink-0 flex items-center justify-center gap-1 px-1 py-0.5 rounded transition-all min-w-[20px] ${copiedId === item.id + '-proc' ? 'text-green-500 opacity-100 bg-green-500/10' : theme === 'hybrid' ? 'text-[#aebac1] opacity-40 hover:opacity-100 hover:text-[#e9edef]' : 'text-slate-400 opacity-40 hover:opacity-100 hover:text-slate-700'}`}
-                                                            title={copiedId === item.id + '-proc' ? "Processo copiado!" : "Copiar número"}
+                                                            className={`group relative shrink-0 flex items-center justify-center rounded transition-all w-6 h-6 ${copiedId === item.id + '-proc' ? 'text-green-500 opacity-100 bg-green-500/10' : theme === 'hybrid' ? 'text-[#aebac1] opacity-80 hover:opacity-100 hover:text-[#e9edef]' : 'text-slate-400 opacity-80 hover:opacity-100 hover:text-slate-700'}`}
+                                                            title="Copiar número"
                                                         >
                                                             {copiedId === item.id + '-proc' ? (
-                                                                <>
-                                                                    <Check size={11} strokeWidth={3} />
-                                                                    <span className="text-[9px] font-bold">Copiado</span>
-                                                                </>
+                                                                <Check size={14} strokeWidth={3} />
                                                             ) : (
-                                                                <Copy size={11} />
+                                                                <Copy size={14} />
                                                             )}
                                                         </button>
                                                     </div>
