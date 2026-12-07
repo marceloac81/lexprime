@@ -1,10 +1,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useStore } from '../context/Store';
-import { User, Users, Plus, Mail, MessageCircle, X, Edit, Trash2, Camera, Search, MapPin, FileText, List, AlertCircle, Check, Cpu, CheckCircle2 } from '../components/Icons';
+import { User, Users, Plus, Mail, MessageCircle, X, Edit, Trash2, Camera, Search, MapPin, FileText, List, AlertCircle, Check, Cpu, CheckCircle2, RotateCcw } from '../components/Icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TeamMember } from '../types';
-import { normalizeText, getInitials } from '../utils/textUtils';
+import { normalizeText, getInitials, isSuspiciouslyAllCaps, toTitleCase } from '../utils/textUtils';
 import { AVATAR_COLORS, getAvatarColorStyles } from '../utils/styleUtils';
 import { compressAvatarDataUrl } from '../utils/imageUtils';
 
@@ -18,8 +18,18 @@ const maskPhone = (value: string) => {
     return v;
 };
 
-const maskCPF = (value: string) => value.replace(/\D/g, '').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-const maskCEP = (value: string) => value.replace(/\D/g, '').replace(/(\d{5})(\d)/, '$1-$2');
+const maskCPF = (value: string) =>
+    value
+        .replace(/\D/g, '')
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d{1,2})/, '$1-$2')
+        .replace(/(-\d{2})\d+?$/, '$1');
+const maskCEP = (value: string) =>
+    value
+        .replace(/\D/g, '')
+        .replace(/(\d{5})(\d)/, '$1-$2')
+        .replace(/(-\d{3})\d+?$/, '$1');
 const removeMask = (value: string) => value.replace(/\D/g, '');
 
 const DecodingText: React.FC<{ text: string }> = ({ text }) => {
@@ -182,6 +192,7 @@ export const Team: React.FC = () => {
     const handleDelete = (id: string) => {
         if (window.confirm('Tem certeza que deseja remover este membro da equipe?')) {
             deleteTeamMember(id);
+            setShowModal(false);
         }
     };
 
@@ -320,22 +331,22 @@ export const Team: React.FC = () => {
         badge: `px-2 py-1 rounded text-xs font-medium ${isHybrid ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`,
         iconButton: `p-2 rounded-lg transition-colors ${isHybrid ? 'hover:bg-[#202c33] text-[#8696a0] hover:text-[#00a884]' : 'hover:bg-slate-100 dark:hover:bg-dark-600 text-slate-400 hover:text-primary-600'}`,
         modalOverlay: isHybrid ? 'bg-black/80' : 'bg-black/60',
-        modalContent: `w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] ${isHybrid ? 'bg-[#2a3942]' : 'bg-white dark:bg-dark-800'}`,
-        modalHeader: `p-6 border-b flex justify-between items-center ${isHybrid ? 'border-[#354751] bg-[#202c33]' : 'border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-dark-900/50'}`,
-        modalFooter: `p-6 border-t flex gap-3 shrink-0 ${isHybrid ? 'border-[#354751] bg-[#202c33]' : 'border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-dark-900/50'}`,
+        modalContent: `w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[96vh] ring-1 ${isHybrid ? 'bg-[#2a3942] ring-[#354751]' : 'bg-white dark:bg-dark-800 ring-slate-200 dark:ring-slate-700'}`,
+        modalHeader: `px-4 md:px-5 py-3 border-b flex justify-between items-center shrink-0 ${isHybrid ? 'border-[#354751] bg-[#202c33]' : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-dark-900/50'}`,
+        modalFooter: `px-4 md:px-5 py-3 border-t flex gap-2.5 shrink-0 ${isHybrid ? 'border-[#354751] bg-[#202c33]' : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-dark-900/50'}`,
         modalBorder: isHybrid ? 'border-[#354751]' : 'border-slate-100 dark:border-slate-700',
         modalHeaderIcon: isHybrid ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white',
-        buttonCancel: `flex-1 py-3 rounded-lg border font-medium transition-colors ${isHybrid ? 'border-[#354751] text-[#e9edef] hover:bg-[#354751]' : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-white'}`,
-        label: `block text-sm font-medium mb-1 ${isHybrid ? 'text-[#aebac1]' : 'text-slate-700 dark:text-slate-300'}`,
-        sectionTitle: `text-xs font-bold uppercase tracking-wider flex items-center gap-2 pb-2 border-b ${isHybrid ? 'text-[#8696a0] border-[#354751]' : 'text-slate-400 border-slate-100 dark:border-slate-700'}`,
-        avatarContainer: `flex flex-col md:flex-row items-center gap-6 mb-8 p-6 rounded-2xl border ${isHybrid ? 'bg-[#202c33] border-[#354751]' : 'bg-slate-50 dark:bg-dark-900/50 border-slate-100 dark:border-slate-800'}`,
-        avatarBase: `relative w-24 h-24 rounded-full flex items-center justify-center border-2 border-dashed cursor-pointer overflow-hidden transition-colors shadow-inner ${isHybrid ? 'bg-[#2a3942] border-[#354751] hover:border-[#00a884]' : 'bg-slate-100 dark:bg-dark-700 border-slate-300 dark:border-slate-600 hover:border-primary-500'}`,
-        buttonCamera: `p-2 rounded-full shadow-lg border transition-transform ${isHybrid ? 'bg-[#202c33] border-[#354751] text-[#00a884] hover:scale-110' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700 text-primary-600 hover:scale-110'}`,
-        buttonTrash: `p-2 rounded-full shadow-lg border transition-all ${isHybrid ? 'bg-[#202c33] border-[#354751] text-rose-500 hover:scale-110 hover:bg-rose-500/20' : 'bg-white dark:bg-dark-800 border-rose-200 dark:border-rose-900/50 text-rose-600 hover:scale-110 hover:bg-rose-50'}`,
-        errorBox: `p-4 rounded-lg flex items-start gap-3 border ${isHybrid ? 'bg-rose-500/10 border-rose-500/20' : 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800'}`,
-        errorText: `text-sm ${isHybrid ? 'text-rose-400' : 'text-rose-700 dark:text-rose-300'}`,
-        btnSearch: `px-3 rounded-lg disabled:opacity-50 ${isHybrid ? 'bg-[#202c33] text-[#00a884] hover:bg-[#2a3942]' : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/40'}`,
-        btnDanger: `px-4 py-2 rounded-lg ${isHybrid ? 'text-rose-500 bg-rose-500/10 hover:bg-rose-500/20' : 'text-rose-600 bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40'}`,
+        buttonCancel: `flex-1 py-2 text-sm rounded-lg border font-medium transition-colors ${isHybrid ? 'border-[#354751] text-[#e9edef] hover:bg-[#354751]' : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-white'}`,
+        label: `block text-xs font-semibold mb-0.5 ${isHybrid ? 'text-[#aebac1]' : 'text-slate-700 dark:text-slate-300'}`,
+        sectionTitle: `text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b ${isHybrid ? 'text-[#8696a0] border-[#354751]' : 'text-slate-400 border-slate-100 dark:border-slate-700'}`,
+        avatarContainer: `flex flex-col sm:flex-row items-center gap-4 p-3 rounded-xl border ${isHybrid ? 'bg-[#202c33] border-[#354751]' : 'bg-slate-50/80 dark:bg-dark-900/50 border-slate-200/80 dark:border-slate-700/80'}`,
+        avatarBase: `relative w-16 h-16 rounded-full flex items-center justify-center border-2 border-dashed cursor-pointer overflow-hidden transition-colors shadow-inner shrink-0 ${isHybrid ? 'bg-[#2a3942] border-[#354751] hover:border-[#00a884]' : 'bg-slate-100 dark:bg-dark-700 border-slate-300 dark:border-slate-600 hover:border-primary-500'}`,
+        buttonCamera: `p-1.5 rounded-full shadow-md border transition-transform ${isHybrid ? 'bg-[#202c33] border-[#354751] text-[#00a884] hover:scale-110' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700 text-primary-600 hover:scale-110'}`,
+        buttonTrash: `p-1.5 rounded-full shadow-md border transition-all ${isHybrid ? 'bg-[#202c33] border-[#354751] text-rose-500 hover:scale-110 hover:bg-rose-500/20' : 'bg-white dark:bg-dark-800 border-rose-200 dark:border-rose-900/50 text-rose-600 hover:scale-110 hover:bg-rose-50'}`,
+        errorBox: `p-2.5 rounded-lg border space-y-1 ${isHybrid ? 'bg-rose-500/10 border-rose-500/20' : 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800'}`,
+        errorText: `text-xs font-medium flex items-center gap-1.5 ${isHybrid ? 'text-rose-400' : 'text-rose-600 dark:text-rose-400'}`,
+        btnSearch: `px-2.5 py-2 rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center justify-center ${isHybrid ? 'bg-[#202c33] border border-[#354751] text-[#00a884] hover:bg-[#354751]' : 'bg-blue-100 dark:bg-blue-900/20 text-blue-600 hover:bg-blue-200 dark:hover:bg-blue-900/40'}`,
+        btnDanger: `px-3.5 py-2 rounded-lg transition-colors ${isHybrid ? 'text-rose-500 bg-rose-500/10 hover:bg-rose-500/20' : 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 hover:bg-rose-100 dark:hover:bg-rose-900/40'}`,
     };
 
     return (
@@ -494,35 +505,48 @@ export const Team: React.FC = () => {
                     </div>
                 </div>
 
-                {/* Modal - Expanded Form */}
+                {/* Modal - Standardized & Compact Form */}
                 {showModal && (
-                    <div className={`fixed inset-0 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in ${classes.modalOverlay}`}>
+                    <div className={`fixed inset-0 backdrop-blur-sm z-[60] flex items-center justify-center p-3 md:p-4 animate-fade-in ${classes.modalOverlay}`}>
                         <div className={classes.modalContent}>
                             <div className={classes.modalHeader}>
-                                <h2 className={`text-lg font-bold ${classes.modalHeaderIcon}`}>{isEditing ? 'Editar Membro' : 'Novo Membro'}</h2>
-                                <button onClick={() => setShowModal(false)}><X className="text-slate-400 hover:text-slate-600" /></button>
+                                <h2 className={`text-lg md:text-xl font-bold flex items-center gap-2 ${classes.modalHeaderIcon}`}>
+                                    {isEditing ? (
+                                        <Edit className={isHybrid ? 'text-[#00a884]' : 'text-primary-500'} size={20} />
+                                    ) : (
+                                        <User className={isHybrid ? 'text-[#00a884]' : 'text-primary-500'} size={20} />
+                                    )}
+                                    {isEditing ? 'Editar Membro' : 'Novo Membro'}
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-dark-700 transition-colors"
+                                    title="Fechar"
+                                >
+                                    <X size={18} />
+                                </button>
                             </div>
 
-                            <form id="teamForm" onSubmit={handleSubmit} className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-6">
+                            <form id="teamForm" onSubmit={handleSubmit} className="p-4 md:p-5 overflow-y-auto custom-scrollbar flex-1 space-y-3.5">
                                 {formErrors.length > 0 && (
                                     <div className={classes.errorBox}>
-                                        <AlertCircle className="text-rose-500 shrink-0 mt-0.5" size={18} />
-                                        <div className="space-y-1">
-                                            {formErrors.map((err, idx) => (
-                                                <p key={idx} className={classes.errorText}>{err}</p>
-                                            ))}
-                                        </div>
+                                        {formErrors.map((err, idx) => (
+                                            <p key={idx} className={classes.errorText}>
+                                                <AlertCircle size={13} className="shrink-0" /> {err}
+                                            </p>
+                                        ))}
                                     </div>
                                 )}
 
-                                {/* Avatar Section - Refactored Side-by-Side */}
+                                {/* Compact Avatar Bar */}
                                 <div className={classes.avatarContainer}>
-                                    <div className="relative group">
+                                    <div className="relative group shrink-0">
                                         <div className={classes.avatarBase} onClick={() => fileRef.current?.click()}>
                                             {formData.photo ? (
                                                 <img src={formData.photo} className="w-full h-full object-cover" alt="Preview" />
                                             ) : (
-                                                <div className={`w-full h-full flex items-center justify-center text-2xl font-bold ${getAvatarColorStyles(formData.avatarColor || 'blue')}`}>
+                                                <div className={`w-full h-full flex items-center justify-center text-lg font-bold ${getAvatarColorStyles(formData.avatarColor || 'blue')}`}>
                                                     {getInitials(formData.name || '', formData.initials)}
                                                 </div>
                                             )}
@@ -538,7 +562,7 @@ export const Team: React.FC = () => {
                                                     className={classes.buttonTrash}
                                                     title="Remover Foto"
                                                 >
-                                                    <Trash2 size={16} />
+                                                    <Trash2 size={13} />
                                                 </button>
                                             )}
                                             <button
@@ -550,32 +574,32 @@ export const Team: React.FC = () => {
                                                 className={classes.buttonCamera}
                                                 title="Alterar Foto"
                                             >
-                                                <Camera size={16} />
+                                                <Camera size={13} />
                                             </button>
                                         </div>
                                         <input type="file" ref={fileRef} className="hidden" accept="image/*" onChange={handlePhotoUpload} />
                                     </div>
 
-                                    <div className="flex-1 space-y-4 w-full">
+                                    <div className="flex-1 flex flex-col md:flex-row md:items-center justify-between gap-3 w-full">
                                         <div>
-                                            <label className={`block text-xs font-bold uppercase tracking-widest mb-2 ${classes.textMuted}`}>Cor do Avatar</label>
-                                            <div className="flex flex-wrap gap-2">
+                                            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1.5 ${classes.textMuted}`}>Cor do Avatar</label>
+                                            <div className="flex flex-wrap gap-1.5">
                                                 {AVATAR_COLORS.map(c => (
                                                     <button
                                                         key={c.id}
                                                         type="button"
                                                         onClick={() => setFormData({ ...formData, avatarColor: c.id })}
-                                                        className={`w-8 h-8 rounded-full ${c.bg} ${c.text} ${c.border} border flex items-center justify-center transition-all ${formData.avatarColor === c.id ? 'ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-dark-900 scale-110' : 'opacity-40 hover:opacity-100'}`}
+                                                        className={`w-6 h-6 rounded-full ${c.bg} ${c.text} ${c.border} border flex items-center justify-center transition-all ${formData.avatarColor === c.id ? 'ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-dark-900 scale-110' : 'opacity-45 hover:opacity-100'}`}
                                                     >
-                                                        {formData.avatarColor === c.id && <Check size={14} />}
+                                                        {formData.avatarColor === c.id && <Check size={12} />}
                                                     </button>
                                                 ))}
                                             </div>
                                         </div>
-                                        <div>
-                                            <label className={`block text-xs font-bold uppercase tracking-widest mb-1 ${classes.textMuted}`}>Iniciais (Max 3)</label>
+                                        <div className="shrink-0">
+                                            <label className={`block text-[10px] font-bold uppercase tracking-wider mb-1 ${classes.textMuted}`}>Iniciais (Máx 3)</label>
                                             <input
-                                                className={`w-full md:w-32 p-2 rounded-lg border outline-none uppercase text-center font-bold tracking-tighter ${classes.input}`}
+                                                className={`w-24 py-1.5 px-2 text-sm rounded-lg border outline-none uppercase text-center font-bold tracking-tighter focus:ring-2 ${classes.input}`}
                                                 value={formData.initials || ''}
                                                 onChange={e => setFormData({ ...formData, initials: e.target.value.toUpperCase().substring(0, 3) })}
                                                 placeholder={getInitials(formData.name || '')}
@@ -585,20 +609,40 @@ export const Team: React.FC = () => {
                                 </div>
 
                                 {/* Basic Info */}
-                                <div className="space-y-4">
-                                    <h3 className={classes.sectionTitle}><User size={14} /> Dados Pessoais</h3>
+                                <div className="space-y-2">
+                                    <h3 className={classes.sectionTitle}><User size={13} /> Dados Pessoais</h3>
 
-                                    <div>
-                                        <label className={classes.label}>Nome Completo</label>
-                                        <input required className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                            value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Ex: Dr. João Silva" />
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label className={classes.label}>Cargo</label>
-                                            <select className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })}>
+                                    <div className="grid grid-cols-12 gap-2.5">
+                                        <div className="col-span-12 md:col-span-6">
+                                            <label className={classes.label}>Nome Completo <span className="text-rose-500">*</span></label>
+                                            <input
+                                                required
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.name}
+                                                onChange={e => setFormData({ ...formData, name: e.target.value })}
+                                                placeholder="Ex: Dr. João Silva"
+                                            />
+                                            {isSuspiciouslyAllCaps(formData.name || '') && (
+                                                <div className="mt-1 text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 py-1 px-2 rounded border border-amber-200 dark:border-amber-800/50 shadow-sm w-fit">
+                                                    <AlertCircle size={12} className="shrink-0" />
+                                                    <span>Dica: Evite usar apenas CAIXA ALTA.</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => { e.preventDefault(); setFormData({ ...formData, name: toTitleCase(formData.name || '') }); }}
+                                                        className="ml-1 flex items-center gap-1 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded font-bold transition-colors border border-amber-200 dark:border-amber-700/50"
+                                                    >
+                                                        <RotateCcw size={10} /> Corrigir
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="col-span-6 md:col-span-3">
+                                            <label className={classes.label}>Cargo <span className="text-rose-500">*</span></label>
+                                            <select
+                                                className={`w-full py-2 px-2.5 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.role}
+                                                onChange={e => setFormData({ ...formData, role: e.target.value })}
+                                            >
                                                 <option>Sócio</option>
                                                 <option>Advogado</option>
                                                 <option>Estagiário</option>
@@ -607,51 +651,72 @@ export const Team: React.FC = () => {
                                                 <option>Paralegal</option>
                                             </select>
                                         </div>
-                                        <div>
-                                            <label className={classes.label}>Email</label>
-                                            <input type="email" className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label className={classes.label}>Celular / WhatsApp</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.phone} onChange={e => setFormData({ ...formData, phone: maskPhone(e.target.value) })} placeholder="(00) 00000-0000" />
-                                        </div>
-                                        <div>
+                                        <div className="col-span-6 md:col-span-3">
                                             <label className={classes.label}>CPF</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.cpf} onChange={e => setFormData({ ...formData, cpf: maskCPF(e.target.value) })} placeholder="000.000.000-00" />
+                                            <input
+                                                className={`w-full py-2 px-3 text-sm font-mono rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.cpf || ''}
+                                                onChange={e => setFormData({ ...formData, cpf: maskCPF(e.target.value) })}
+                                                placeholder="000.000.000-00"
+                                                maxLength={14}
+                                            />
+                                        </div>
+
+                                        <div className="col-span-12 md:col-span-7">
+                                            <label className={classes.label}>Email <span className="text-rose-500">*</span></label>
+                                            <input
+                                                type="email"
+                                                placeholder="email@escritorio.com"
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.email}
+                                                onChange={e => setFormData({ ...formData, email: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="col-span-12 md:col-span-5">
+                                            <label className={classes.label}>Celular / WhatsApp</label>
+                                            <input
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.phone}
+                                                onChange={e => setFormData({ ...formData, phone: maskPhone(e.target.value) })}
+                                                placeholder="(00) 00000-0000"
+                                            />
                                         </div>
                                     </div>
-
                                 </div>
 
                                 {/* Qualification & Address */}
-                                <div className="space-y-4">
-                                    <h3 className={classes.sectionTitle}><FileText size={14} /> Qualificação e Endereço Profissional</h3>
+                                <div className="space-y-2">
+                                    <h3 className={classes.sectionTitle}><FileText size={13} /> Qualificação e Endereço Profissional</h3>
 
-                                    <div className="grid grid-cols-3 gap-4">
-                                        <div>
+                                    <div className="grid grid-cols-12 gap-2.5">
+                                        {/* Row 1: Qualification (4 fields in 1 row) */}
+                                        <div className="col-span-6 md:col-span-3">
                                             <label className={classes.label}>Nacionalidade</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.nationality} onChange={e => setFormData({ ...formData, nationality: e.target.value })} />
+                                            <input
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.nationality}
+                                                onChange={e => setFormData({ ...formData, nationality: e.target.value })}
+                                            />
                                         </div>
-                                        <div>
+                                        <div className="col-span-6 md:col-span-2">
                                             <label className={classes.label}>Gênero</label>
-                                            <select className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.gender} onChange={e => setFormData({ ...formData, gender: e.target.value as any })}>
+                                            <select
+                                                className={`w-full py-2 px-2.5 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.gender}
+                                                onChange={e => setFormData({ ...formData, gender: e.target.value as any })}
+                                            >
                                                 <option value="Masculino">Masculino</option>
                                                 <option value="Feminino">Feminino</option>
                                                 <option value="Outro">Outro</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div className="col-span-6 md:col-span-4">
                                             <label className={classes.label}>Estado Civil</label>
-                                            <select className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.maritalStatus} onChange={e => setFormData({ ...formData, maritalStatus: e.target.value })}>
+                                            <select
+                                                className={`w-full py-2 px-2.5 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.maritalStatus}
+                                                onChange={e => setFormData({ ...formData, maritalStatus: e.target.value })}
+                                            >
                                                 <option value="Solteiro(a)">Solteiro(a)</option>
                                                 <option value="Casado(a)">Casado(a)</option>
                                                 <option value="Divorciado(a)">Divorciado(a)</option>
@@ -660,31 +725,36 @@ export const Team: React.FC = () => {
                                                 <option value="União Estável">União Estável</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div className="col-span-6 md:col-span-3">
                                             <label className={classes.label}>OAB (Opcional)</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.oab} onChange={e => setFormData({ ...formData, oab: e.target.value })} placeholder="000.000/UF" />
+                                            <input
+                                                className={`w-full py-2 px-3 text-sm font-mono rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.oab}
+                                                onChange={e => setFormData({ ...formData, oab: e.target.value })}
+                                                placeholder="000.000/UF"
+                                            />
                                         </div>
-                                    </div>
 
-                                    <div className="grid grid-cols-4 gap-4">
-                                        <div className="col-span-1 relative">
+                                        {/* Row 2: CEP + Rua/Av + Número + Complemento */}
+                                        <div className="col-span-5 md:col-span-3 relative">
                                             <label className={classes.label}>CEP</label>
-                                            <div className="flex gap-2">
+                                            <div className="flex gap-1.5">
                                                 <input
-                                                    className={`w-full p-2.5 rounded-lg border outline-none transition-all ${isCepSynced ? 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800' : classes.input}`}
+                                                    className={`w-full min-w-0 py-2 px-3 text-sm font-mono rounded-lg border outline-none transition-all focus:ring-2 ${isCepSynced ? (isHybrid ? 'bg-emerald-900/20 border-emerald-700 text-[#e9edef]' : 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 text-slate-900 dark:text-white') : classes.input}`}
                                                     value={formData.addressZip}
                                                     onChange={e => {
                                                         setFormData({ ...formData, addressZip: maskCEP(e.target.value) });
                                                         setIsCepSynced(false);
                                                     }}
                                                     placeholder="00000-000"
+                                                    maxLength={9}
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={handleCepSearch}
                                                     disabled={loadingCep || isScanningCep}
                                                     className={classes.btnSearch}
+                                                    title="Buscar CEP"
                                                 >
                                                     {loadingCep ? (
                                                         <div className="w-4 h-4 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" />
@@ -697,24 +767,24 @@ export const Team: React.FC = () => {
                                             <AnimatePresence>
                                                 {isScanningCep && (
                                                     <motion.div
-                                                        initial={{ opacity: 0, height: 0, y: -10 }}
+                                                        initial={{ opacity: 0, height: 0, y: -8 }}
                                                         animate={{ opacity: 1, height: 'auto', y: 0 }}
-                                                        exit={{ opacity: 0, height: 0, y: -10 }}
-                                                        className={`absolute left-0 right-0 top-full mt-2 p-3 rounded-lg border overflow-hidden z-20 shadow-lg backdrop-blur-sm ${isHybrid ? 'bg-[#202c33]/90 border-[#354751]' : 'bg-blue-50/90 dark:bg-blue-900/40 border-blue-200 dark:border-blue-800'}`}
+                                                        exit={{ opacity: 0, height: 0, y: -8 }}
+                                                        className={`absolute left-0 min-w-[230px] top-full mt-1.5 p-2.5 rounded-lg border overflow-hidden z-20 shadow-lg backdrop-blur-sm ${isHybrid ? 'bg-[#202c33]/95 border-[#354751]' : 'bg-blue-50/95 dark:bg-blue-900/40 border-blue-200 dark:border-blue-800'}`}
                                                     >
-                                                        <div className="flex items-center gap-3">
+                                                        <div className="flex items-center gap-2.5">
                                                             {cepScanStatus === 'scanning' ? (
                                                                 <>
-                                                                    <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
-                                                                        <Cpu className={isHybrid ? 'text-[#00a884]' : 'text-blue-500'} size={20} />
+                                                                    <div className="relative w-7 h-7 flex items-center justify-center shrink-0">
+                                                                        <Cpu className={isHybrid ? 'text-[#00a884]' : 'text-blue-500'} size={18} />
                                                                     </div>
-                                                                    <div className="flex-1">
-                                                                        <div className={`text-[8px] font-mono uppercase tracking-widest mb-0.5 ${isHybrid ? 'text-[#aebac1]/70' : 'text-blue-600/70'}`}>RESOLVING_LAT_LONG</div>
-                                                                        <div className={`text-[10px] font-mono font-bold ${isHybrid ? 'text-[#e9edef]' : 'text-blue-700'}`}>
+                                                                    <div className="flex-1 min-w-0">
+                                                                        <div className={`text-[8px] font-mono uppercase tracking-widest ${isHybrid ? 'text-[#aebac1]/70' : 'text-blue-600/70'}`}>RESOLVING_LAT_LONG</div>
+                                                                        <div className={`text-[10px] font-mono font-bold truncate ${isHybrid ? 'text-[#e9edef]' : 'text-blue-700'}`}>
                                                                             <DecodingText text="Consultando API Correios..." />
                                                                         </div>
                                                                     </div>
-                                                                    <motion.div 
+                                                                    <motion.div
                                                                         className={`absolute left-0 right-0 h-[1.5px] shadow-[0_0_10px_rgba(96,165,250,0.8)] z-10 ${isHybrid ? 'bg-[#00a884]' : 'bg-blue-400'}`}
                                                                         animate={{ top: ['0%', '100%', '0%'] }}
                                                                         transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
@@ -722,8 +792,8 @@ export const Team: React.FC = () => {
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <div className="w-8 h-8 flex items-center justify-center bg-emerald-500/20 rounded-full shrink-0">
-                                                                        <CheckCircle2 className="text-emerald-500" size={20} />
+                                                                    <div className="w-7 h-7 flex items-center justify-center bg-emerald-500/20 rounded-full shrink-0">
+                                                                        <CheckCircle2 className="text-emerald-500" size={18} />
                                                                     </div>
                                                                     <div>
                                                                         <div className="text-[8px] font-mono text-emerald-500 uppercase tracking-widest">OK</div>
@@ -736,51 +806,71 @@ export const Team: React.FC = () => {
                                                 )}
                                             </AnimatePresence>
                                         </div>
-                                        <div className="col-span-3">
+                                        <div className="col-span-7 md:col-span-5">
                                             <label className={classes.label}>Rua / Av.</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none transition-all ${isCepSynced ? 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800' : classes.input}`}
-                                                value={formData.addressStreet} onChange={e => setFormData({ ...formData, addressStreet: e.target.value })} />
+                                            <input
+                                                placeholder="Rua, Av..."
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${isCepSynced ? (isHybrid ? 'bg-emerald-900/20 border-emerald-700 text-[#e9edef]' : 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 text-slate-900 dark:text-white') : classes.input}`}
+                                                value={formData.addressStreet}
+                                                onChange={e => setFormData({ ...formData, addressStreet: e.target.value })}
+                                            />
                                         </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-12 gap-4">
-                                        <div className="col-span-3">
+                                        <div className="col-span-4 md:col-span-2">
                                             <label className={classes.label}>Número</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.addressNumber} onChange={e => setFormData({ ...formData, addressNumber: e.target.value })} />
+                                            <input
+                                                placeholder="Nº"
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.addressNumber}
+                                                onChange={e => setFormData({ ...formData, addressNumber: e.target.value })}
+                                            />
                                         </div>
-                                        <div className="col-span-9">
+                                        <div className="col-span-8 md:col-span-2">
                                             <label className={classes.label}>Complemento</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none ${classes.input}`}
-                                                value={formData.addressComplement} onChange={e => setFormData({ ...formData, addressComplement: e.target.value })} />
+                                            <input
+                                                placeholder="Sala, Bloco..."
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${classes.input}`}
+                                                value={formData.addressComplement}
+                                                onChange={e => setFormData({ ...formData, addressComplement: e.target.value })}
+                                            />
                                         </div>
-                                    </div>
 
-                                    <div className="grid grid-cols-3 gap-4">
-                                        <div>
+                                        {/* Row 3: Bairro + Cidade + UF */}
+                                        <div className="col-span-6 md:col-span-5">
                                             <label className={classes.label}>Bairro</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none transition-all ${isCepSynced ? 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800' : classes.input}`}
-                                                value={formData.addressNeighborhood} onChange={e => setFormData({ ...formData, addressNeighborhood: e.target.value })} />
+                                            <input
+                                                placeholder="Bairro"
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${isCepSynced ? (isHybrid ? 'bg-emerald-900/20 border-emerald-700 text-[#e9edef]' : 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 text-slate-900 dark:text-white') : classes.input}`}
+                                                value={formData.addressNeighborhood}
+                                                onChange={e => setFormData({ ...formData, addressNeighborhood: e.target.value })}
+                                            />
                                         </div>
-                                        <div>
+                                        <div className="col-span-6 md:col-span-5">
                                             <label className={classes.label}>Cidade</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none transition-all ${isCepSynced ? 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800' : classes.input}`}
-                                                value={formData.addressCity} onChange={e => setFormData({ ...formData, addressCity: e.target.value })} />
+                                            <input
+                                                placeholder="Cidade"
+                                                className={`w-full py-2 px-3 text-sm rounded-lg border outline-none transition-all focus:ring-2 ${isCepSynced ? (isHybrid ? 'bg-emerald-900/20 border-emerald-700 text-[#e9edef]' : 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 text-slate-900 dark:text-white') : classes.input}`}
+                                                value={formData.addressCity}
+                                                onChange={e => setFormData({ ...formData, addressCity: e.target.value })}
+                                            />
                                         </div>
-                                        <div>
+                                        <div className="col-span-12 md:col-span-2">
                                             <label className={classes.label}>UF</label>
-                                            <input className={`w-full p-2.5 rounded-lg border outline-none transition-all ${isCepSynced ? 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800' : classes.input}`}
-                                                value={formData.addressState} onChange={e => setFormData({ ...formData, addressState: e.target.value })} maxLength={2} />
+                                            <input
+                                                placeholder="SP"
+                                                className={`w-full py-2 px-3 text-sm uppercase rounded-lg border outline-none transition-all focus:ring-2 ${isCepSynced ? (isHybrid ? 'bg-emerald-900/20 border-emerald-700 text-[#e9edef]' : 'bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800 text-slate-900 dark:text-white') : classes.input}`}
+                                                value={formData.addressState}
+                                                onChange={e => setFormData({ ...formData, addressState: e.target.value })}
+                                                maxLength={2}
+                                            />
                                         </div>
                                     </div>
                                 </div>
-
                             </form>
 
                             <div className={classes.modalFooter}>
                                 {isEditing && currentUser?.isAdmin && (
-                                    <button type="button" onClick={() => handleDelete(formData.id!)} className={classes.btnDanger}>
-                                        <Trash2 size={20} />
+                                    <button type="button" onClick={() => handleDelete(formData.id!)} className={classes.btnDanger} title="Excluir Membro">
+                                        <Trash2 size={18} />
                                     </button>
                                 )}
                                 <button type="button" onClick={() => setShowModal(false)} className={classes.buttonCancel}>Cancelar</button>
@@ -788,11 +878,11 @@ export const Team: React.FC = () => {
                                     type="submit"
                                     form="teamForm"
                                     disabled={isLoading}
-                                    className={`flex-1 py-3 rounded-lg font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${isHybrid ? 'bg-[#00a884] hover:bg-[#008f6f] text-white shadow-[#00a884]/20' : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/20'}`}
+                                    className={`flex-1 py-2 text-sm rounded-lg font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${isHybrid ? 'bg-[#00a884] hover:bg-[#008f6f] text-white shadow-[#00a884]/20' : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/20'}`}
                                 >
                                     {isLoading ? (
                                         <>
-                                            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                             Processando...
                                         </>
                                     ) : (
