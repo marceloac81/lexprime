@@ -74,7 +74,36 @@ export const CaseModal: React.FC<CaseModalProps> = ({
     const [dataJudError, setDataJudError] = useState<string | null>(null);
     const [dataJudResult, setDataJudResult] = useState<ProcessSource | null>(null);
     const [isDataImported, setIsDataImported] = useState(false);
-    const [isFullscreen, setIsFullscreen] = useState(true);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+
+    const parentDropdownRef = useRef<HTMLDivElement>(null);
+    const cityDropdownRef = useRef<HTMLDivElement>(null);
+    const courtDropdownRef = useRef<HTMLDivElement>(null);
+    const areaDropdownRef = useRef<HTMLDivElement>(null);
+    const clientDropdownRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (parentDropdownRef.current && !parentDropdownRef.current.contains(target)) {
+                setShowParentDropdown(false);
+            }
+            if (cityDropdownRef.current && !cityDropdownRef.current.contains(target)) {
+                setShowCityDropdown(false);
+            }
+            if (courtDropdownRef.current && !courtDropdownRef.current.contains(target)) {
+                setShowCourtDropdown(false);
+            }
+            if (areaDropdownRef.current && !areaDropdownRef.current.contains(target)) {
+                setShowAreaDropdown(false);
+            }
+            if (clientDropdownRef.current && !clientDropdownRef.current.contains(target)) {
+                setShowClientDropdown(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     // --- HUD Validator State ---
     type ValidateState = 'idle' | 'scanning' | 'validated';
@@ -293,26 +322,35 @@ export const CaseModal: React.FC<CaseModalProps> = ({
     };
 
     return (
-        <div className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center ${isFullscreen ? 'p-0' : 'p-2 md:p-4'} animate-fade-in`}>
-            {/* Modal Container - Expanded Width for Split View */}
-            <div className={`bg-white dark:bg-dark-800 shadow-2xl flex flex-col overflow-hidden transform transition-all scale-100 border border-slate-200 dark:border-slate-700 ${isFullscreen ? 'w-screen h-screen rounded-none border-none' : 'w-full max-w-7xl h-[95vh] rounded-2xl'}`}>
+        <div className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex items-center justify-center ${isFullscreen ? 'p-0' : 'p-3 md:p-4'} animate-fade-in text-slate-900 dark:text-slate-100`}>
+            {/* Modal Container - Standardized & Compact Split View */}
+            <div className={`bg-white dark:bg-dark-800 shadow-2xl flex flex-col overflow-hidden transform transition-all scale-100 ring-1 ring-slate-200 dark:ring-slate-700 ${isFullscreen ? 'w-screen h-screen rounded-none ring-0' : 'w-full max-w-5xl max-h-[96vh] rounded-2xl'}`}>
 
-                {/* Header */}
-                <div className="p-4 md:p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-dark-900/50 shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg text-primary-600">
-                            <Briefcase size={24} />
-                        </div>
-                        <div>
-                            <h2 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white">{isEditing ? 'Editar Processo' : 'Novo Processo'}</h2>
-                            <p className="hidden md:block text-xs text-slate-500">
-                                {isEditing ? 'Atualize os dados do processo.' : 'Cadastre um novo processo manualmente ou via DataJud.'}
-                            </p>
-                        </div>
+                {/* Compact Header */}
+                <div className="px-4 md:px-5 py-3 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50/80 dark:bg-dark-900/50 shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <Briefcase className="text-primary-500 shrink-0" size={20} />
+                        <h2 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white truncate">{isEditing ? 'Editar Processo' : 'Novo Processo'}</h2>
+                        <span className="hidden md:inline-block border-l border-slate-200 dark:border-slate-700 pl-2.5 text-xs text-slate-400 truncate">
+                            {isEditing ? 'Atualize os dados do processo.' : 'Manual ou via DataJud.'}
+                        </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <button onClick={onClose} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-colors">
-                            <X size={24} />
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setIsFullscreen(prev => !prev)}
+                            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-dark-700 rounded-lg transition-colors"
+                            title={isFullscreen ? 'Restaurar janela' : 'Tela cheia'}
+                        >
+                            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-colors"
+                            title="Fechar"
+                        >
+                            <X size={18} />
                         </button>
                     </div>
                 </div>
@@ -321,59 +359,67 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                 <div className="flex flex-1 overflow-hidden flex-col lg:flex-row">
 
                     {/* LEFT COLUMN: Form (Scrollable) */}
-                    <div className="flex-1 overflow-y-auto custom-scrollbar p-6 border-r border-slate-100 dark:border-slate-700 bg-white dark:bg-dark-800 relative">
+                    <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-4 md:p-5 bg-white dark:bg-dark-800 relative">
                         {formErrors.length > 0 && (
-                            <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-lg flex items-start gap-3 sticky top-0 z-10">
-                                <AlertCircle className="text-rose-500 shrink-0 mt-0.5" size={18} />
-                                <div className="space-y-1">
-                                    {formErrors.map((err, idx) => (
-                                        <p key={idx} className="text-sm text-rose-700 dark:text-rose-300">{err}</p>
-                                    ))}
-                                </div>
+                            <div className="mb-3 p-2.5 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-lg space-y-1">
+                                {formErrors.map((err, idx) => (
+                                    <p key={idx} className="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1.5">
+                                        <AlertCircle size={13} className="shrink-0" /> {err}
+                                    </p>
+                                ))}
                             </div>
                         )}
 
-                        <form id="newCaseForm" onSubmit={handleSubmit} className="space-y-4 pb-20">
+                        <form id="newCaseForm" onSubmit={handleSubmit} className="space-y-3.5 pb-2">
 
                             {/* Section 1: Identification & Search */}
-                            <section className="space-y-4">
-                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                                    <FileText size={14} /> 1. Identificação
+                            <section className="space-y-2">
+                                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b border-slate-100 dark:border-slate-700">
+                                    <FileText size={13} /> 1. Identificação
                                 </h3>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                        Número do Processo (CNJ ou outro) <span className="text-rose-500">*</span>
-                                    </label>
-                                    <div className="relative flex items-center group">
-                                        <input
-                                            placeholder="0000000-00.0000.0.00.0000"
-                                            value={newCase.number}
-                                            onChange={e => setNewCase({ ...newCase, number: formatCNJ(e.target.value) })}
-                                            className="w-full pl-4 pr-28 py-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white font-mono tracking-wide focus:ring-2 focus:ring-primary-500 transition-all"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={handleSearchDataJud}
-                                            disabled={loadingDataJud || !newCase.number}
-                                            className="absolute right-1.5 px-3 py-1.5 rounded-md bg-white dark:bg-dark-800 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 disabled:opacity-50 transition-all shadow-sm border border-slate-200 dark:border-slate-600 flex items-center gap-2 group-focus-within:border-primary-300"
-                                            title="Validar na base DataJud"
-                                        >
-                                            {loadingDataJud ? (
-                                                <Loader2 size={14} className="animate-spin" />
-                                            ) : (
-                                                <Search size={14} className="group-hover:scale-110 transition-transform" />
-                                            )}
-                                            <span className="text-[10px] font-bold uppercase tracking-wider">Validar</span>
-                                        </button>
+                                <div className="grid grid-cols-12 gap-2.5">
+                                    <div className="col-span-12 md:col-span-7">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">
+                                            Número do Processo (CNJ ou outro) <span className="text-rose-500">*</span>
+                                        </label>
+                                        <div className="relative flex items-center group">
+                                            <input
+                                                placeholder="0000000-00.0000.0.00.0000"
+                                                value={newCase.number}
+                                                onChange={e => setNewCase({ ...newCase, number: formatCNJ(e.target.value) })}
+                                                className="w-full pl-3 pr-24 py-2 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white font-mono tracking-wide focus:ring-2 focus:ring-primary-500 transition-all"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleSearchDataJud}
+                                                disabled={loadingDataJud || !newCase.number}
+                                                className="absolute right-1 px-2.5 py-1 rounded-md bg-white dark:bg-dark-800 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 disabled:opacity-50 transition-all shadow-sm border border-slate-200 dark:border-slate-600 flex items-center gap-1.5 group-focus-within:border-primary-300"
+                                                title="Validar na base DataJud"
+                                            >
+                                                {loadingDataJud ? (
+                                                    <Loader2 size={13} className="animate-spin" />
+                                                ) : (
+                                                    <Search size={13} className="group-hover:scale-110 transition-transform" />
+                                                )}
+                                                <span className="text-[10px] font-bold uppercase tracking-wider">Validar</span>
+                                            </button>
+                                        </div>
                                     </div>
-                                    <p className="text-[10px] text-slate-400 mt-1 ml-1">
-                                        Digite o número CNJ e clique na lupa para buscar dados automáticos.
-                                    </p>
+
+                                    <div className="col-span-12 md:col-span-5">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Assunto (DataJud)</label>
+                                        <input
+                                            placeholder="Carregado automaticamente ou digite..."
+                                            value={newCase.subject || ''}
+                                            onChange={e => setNewCase({ ...newCase, subject: e.target.value })}
+                                            className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                        />
+                                    </div>
                                 </div>
 
-                                {/* Section: Relationship (MOVED UP) */}
-                                <div className="p-4 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-800">
-                                    <label className="flex items-center gap-3 cursor-pointer">
+                                {/* Section: Relationship */}
+                                <div className="px-3 py-2 bg-blue-50/70 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-800/70">
+                                    <label className="flex items-center gap-2.5 cursor-pointer">
                                         <div className="relative">
                                             <input
                                                 type="checkbox"
@@ -387,17 +433,17 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                     }
                                                 }}
                                             />
-                                            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                                            <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
                                         </div>
-                                        <span className="font-medium text-slate-900 dark:text-white">Este processo é um desdobramento?</span>
+                                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">Este processo é um desdobramento?</span>
                                     </label>
 
                                     {!!newCase.parentId && (
-                                        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
-                                            <div className="relative">
-                                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Processo Originário</label>
+                                        <div className="mt-2.5 grid grid-cols-12 gap-2.5 animate-fade-in">
+                                            <div className="col-span-12 md:col-span-7 relative" ref={parentDropdownRef}>
+                                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Processo Originário</label>
                                                 <div className="relative">
-                                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={18} />
+                                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={15} />
                                                     <input
                                                         placeholder="Número ou nome do processo..."
                                                         value={parentSearch || (cases.find(c => c.id === newCase.parentId)?.number || '')}
@@ -406,10 +452,10 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                             setShowParentDropdown(true);
                                                         }}
                                                         onFocus={() => setShowParentDropdown(true)}
-                                                        className="w-full pl-10 pr-4 py-3 rounded-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
+                                                        className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
                                                     />
                                                     {showParentDropdown && (
-                                                        <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[60] max-h-60 overflow-y-auto custom-scrollbar animate-fade-in">
+                                                        <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-[60] max-h-48 overflow-y-auto custom-scrollbar animate-fade-in">
                                                             {cases
                                                                 .filter(c => c.id !== newCase.id &&
                                                                     (normalizeText(c.number).includes(normalizeText(parentSearch)) ||
@@ -432,28 +478,29 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                                                     opposingParty: c.opposingParty,
                                                                                     area: c.area
                                                                                 });
+                                                                                setClientSearch(c.clientName || '');
                                                                                 setParentSearch('');
                                                                                 setShowParentDropdown(false);
                                                                             }}
-                                                                            className="w-full p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-700 dark:hover:text-white border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors"
+                                                                            className="w-full p-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-700 dark:hover:text-white border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors"
                                                                         >
-                                                                            <div className="font-bold text-slate-900 dark:text-white text-sm truncate">{c.number}</div>
+                                                                            <div className="font-bold text-slate-900 dark:text-white text-xs font-mono truncate">{c.number}</div>
                                                                             <div className="text-xs text-slate-500 mt-0.5 truncate">{c.title}</div>
                                                                         </button>
                                                                     ))
                                                             ) : (
-                                                                <div className="p-4 text-center text-sm text-slate-400 italic">Nenhum processo encontrado.</div>
+                                                                <div className="p-2.5 text-center text-xs text-slate-400 italic">Nenhum processo encontrado.</div>
                                                             )}
                                                         </div>
                                                     )}
                                                 </div>
                                             </div>
-                                            <div>
-                                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo de Desdobramento</label>
+                                            <div className="col-span-12 md:col-span-5">
+                                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Tipo de Desdobramento</label>
                                                 <select
                                                     value={newCase.relatedType || ''}
                                                     onChange={(e) => setNewCase({ ...newCase, relatedType: e.target.value })}
-                                                    className="w-full p-3 rounded-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white"
+                                                    className="w-full py-2 px-2.5 text-sm rounded-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                                 >
                                                     <option value="Agravo de Instrumento">Agravo de Instrumento</option>
                                                     <option value="Processo Administrativo">Processo Administrativo</option>
@@ -471,37 +518,27 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                         </div>
                                     )}
                                 </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Assunto (DataJud)</label>
-                                    <input
-                                        placeholder="Carregado automaticamente ou digite..."
-                                        value={newCase.subject || ''}
-                                        onChange={e => setNewCase({ ...newCase, subject: e.target.value })}
-                                        className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
-                                    />
-                                </div>
                             </section>
 
                             {/* Section 2: Localization */}
-                            <section>
-                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-                                    <Shield size={14} /> 2. Localização e Competência
+                            <section className="space-y-2">
+                                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b border-slate-100 dark:border-slate-700">
+                                    <Shield size={13} /> 2. Localização e Competência
                                 </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                                    <div className="md:col-span-3">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">UF <span className="text-rose-500">*</span></label>
+                                <div className="grid grid-cols-12 gap-2.5">
+                                    <div className="col-span-4 md:col-span-2">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">UF <span className="text-rose-500">*</span></label>
                                         <select
                                             value={newCase.uf}
                                             onChange={e => setNewCase({ ...newCase, uf: e.target.value, city: '' })}
-                                            className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                            className="w-full py-2 px-2.5 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                         >
                                             <option value="">--</option>
                                             {BR_STATES.map(uf => <option key={uf} value={uf}>{uf}</option>)}
                                         </select>
                                     </div>
-                                    <div className="md:col-span-9">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Município <span className="text-rose-500">*</span></label>
+                                    <div className="col-span-8 md:col-span-5" ref={cityDropdownRef}>
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Município <span className="text-rose-500">*</span></label>
                                         <div className="relative">
                                             <input
                                                 placeholder={newCase.uf ? `Selecione ou digite...` : "Selecione a UF primeiro"}
@@ -514,10 +551,10 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                     setShowCityDropdown(true);
                                                 }}
                                                 onFocus={() => setShowCityDropdown(true)}
-                                                className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all focus:ring-2 focus:ring-primary-500"
+                                                className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all focus:ring-2 focus:ring-primary-500"
                                             />
                                             {showCityDropdown && newCase.uf && (
-                                                <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[60] max-h-48 overflow-y-auto custom-scrollbar animate-fade-in">
+                                                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-[60] max-h-44 overflow-y-auto custom-scrollbar animate-fade-in">
                                                     {Array.from(new Set(cases.filter(c => c.uf === newCase.uf && c.city).map(c => c.city as string)))
                                                         .filter((city: string) => normalizeText(city).includes(normalizeText(citySearch)))
                                                         .sort()
@@ -530,7 +567,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                                     setCitySearch('');
                                                                     setShowCityDropdown(false);
                                                                 }}
-                                                                className="w-full p-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-sm text-slate-700 dark:text-slate-300"
+                                                                className="w-full py-1.5 px-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-xs md:text-sm text-slate-700 dark:text-slate-300"
                                                             >
                                                                 {city}
                                                             </button>
@@ -539,55 +576,17 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                             )}
                                         </div>
                                     </div>
-                                    <div className="md:col-span-12">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tribunal (Ex: TJRJ, TRF1)</label>
+                                    <div className="col-span-5 md:col-span-2">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Tribunal</label>
                                         <input
-                                            placeholder="Sigla do Tribunal..."
+                                            placeholder="Ex: TJRJ"
                                             value={newCase.tribunal || ''}
                                             onChange={e => setNewCase({ ...newCase, tribunal: e.target.value.toUpperCase() })}
-                                            className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500 uppercase"
+                                            className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500 uppercase"
                                         />
                                     </div>
-                                    <div className="md:col-span-8">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Vara / Local <span className="text-rose-500">*</span></label>
-                                        <div className="relative">
-                                            <input
-                                                placeholder="Ex: 5ª Vara Cível..."
-                                                value={newCase.court}
-                                                onChange={e => {
-                                                    const val = e.target.value;
-                                                    setNewCase({ ...newCase, court: val });
-                                                    setCourtSearch(val);
-                                                    setShowCourtDropdown(true);
-                                                }}
-                                                onFocus={() => setShowCourtDropdown(true)}
-                                                className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
-                                            />
-                                            {showCourtDropdown && (
-                                                <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[60] max-h-48 overflow-y-auto custom-scrollbar animate-fade-in">
-                                                    {Array.from(new Set(cases.filter(c => (!newCase.city || c.city === newCase.city) && c.court).map(c => c.court as string)))
-                                                        .filter((court: string) => normalizeText(court).includes(normalizeText(courtSearch)))
-                                                        .sort()
-                                                        .map(court => (
-                                                            <button
-                                                                key={court}
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    setNewCase({ ...newCase, court });
-                                                                    setCourtSearch('');
-                                                                    setShowCourtDropdown(false);
-                                                                }}
-                                                                className="w-full p-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-sm text-slate-700 dark:text-slate-300"
-                                                            >
-                                                                {court}
-                                                            </button>
-                                                        ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div className="md:col-span-4">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Área <span className="text-rose-500">*</span></label>
+                                    <div className="col-span-7 md:col-span-3" ref={areaDropdownRef}>
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Área <span className="text-rose-500">*</span></label>
                                         <div className="relative">
                                             <input
                                                 placeholder="Selecione..."
@@ -599,10 +598,10 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                     setShowAreaDropdown(true);
                                                 }}
                                                 onFocus={() => setShowAreaDropdown(true)}
-                                                className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
+                                                className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
                                             />
                                             {showAreaDropdown && (
-                                                <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[60] max-h-60 overflow-y-auto custom-scrollbar animate-fade-in">
+                                                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-[60] max-h-48 overflow-y-auto custom-scrollbar animate-fade-in">
                                                     {Array.from(new Set([...DEFAULT_AREAS, ...cases.map(c => c.area as string).filter(Boolean)]))
                                                         .filter((a: string) => normalizeText(a).includes(normalizeText(areaSearch)))
                                                         .sort()
@@ -615,7 +614,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                                     setAreaSearch('');
                                                                     setShowAreaDropdown(false);
                                                                 }}
-                                                                className="w-full p-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-sm text-slate-700 dark:text-slate-300"
+                                                                className="w-full py-1.5 px-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-xs md:text-sm text-slate-700 dark:text-slate-300"
                                                             >
                                                                 {area}
                                                             </button>
@@ -624,26 +623,64 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                             )}
                                         </div>
                                     </div>
-                                    <div className="md:col-span-12">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nº Pasta Física / Interna (Opcional)</label>
+                                    <div className="col-span-12 md:col-span-8" ref={courtDropdownRef}>
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Vara / Local <span className="text-rose-500">*</span></label>
+                                        <div className="relative">
+                                            <input
+                                                placeholder="Ex: 5ª Vara Cível..."
+                                                value={newCase.court}
+                                                onChange={e => {
+                                                    const val = e.target.value;
+                                                    setNewCase({ ...newCase, court: val });
+                                                    setCourtSearch(val);
+                                                    setShowCourtDropdown(true);
+                                                }}
+                                                onFocus={() => setShowCourtDropdown(true)}
+                                                className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
+                                            />
+                                            {showCourtDropdown && (
+                                                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-[60] max-h-44 overflow-y-auto custom-scrollbar animate-fade-in">
+                                                    {Array.from(new Set(cases.filter(c => (!newCase.city || c.city === newCase.city) && c.court).map(c => c.court as string)))
+                                                        .filter((court: string) => normalizeText(court).includes(normalizeText(courtSearch)))
+                                                        .sort()
+                                                        .map(court => (
+                                                            <button
+                                                                key={court}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setNewCase({ ...newCase, court });
+                                                                    setCourtSearch('');
+                                                                    setShowCourtDropdown(false);
+                                                                }}
+                                                                className="w-full py-1.5 px-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-xs md:text-sm text-slate-700 dark:text-slate-300"
+                                                            >
+                                                                {court}
+                                                            </button>
+                                                        ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="col-span-12 md:col-span-4">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Nº Pasta Física (Opcional)</label>
                                         <input
                                             placeholder="Ex: 1234/001"
                                             value={newCase.folderNumber}
                                             onChange={e => setNewCase({ ...newCase, folderNumber: e.target.value })}
-                                            className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                            className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                 </div>
                             </section>
 
                             {/* Section 3: Parties */}
-                            <section>
-                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-                                    <UserIcon size={14} /> 3. Envolvimento das Partes
+                            <section className="space-y-2">
+                                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b border-slate-100 dark:border-slate-700">
+                                    <UserIcon size={13} /> 3. Envolvimento das Partes
                                 </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                                    <div className="md:col-span-8">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome do Cliente <span className="text-rose-500">*</span></label>
+                                <div className="grid grid-cols-12 gap-2.5">
+                                    <div className="col-span-12 md:col-span-7" ref={clientDropdownRef}>
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Nome do Cliente <span className="text-rose-500">*</span></label>
                                         <div className="relative">
                                             <input
                                                 placeholder="Digite o nome para buscar..."
@@ -655,15 +692,20 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                     setNewCase({ ...newCase, clientName: val });
                                                 }}
                                                 onFocus={() => setShowClientDropdown(true)}
-                                                className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
+                                                className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white transition-all focus:ring-2 focus:ring-primary-500"
                                             />
                                             {isSuspiciouslyAllCaps(newCase.clientName || '') && (
-                                                <div className="absolute top-full left-0 mt-1 text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-2 z-10 bg-amber-50 dark:bg-amber-900/20 py-1.5 px-2 rounded border border-amber-200 dark:border-amber-800/50 shadow-sm">
+                                                <div className="mt-1 text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 py-1 px-2 rounded border border-amber-200 dark:border-amber-800/50 shadow-sm w-fit">
                                                     <AlertCircle size={12} className="shrink-0" />
                                                     <span>Dica: Evite usar apenas CAIXA ALTA, exceto para Pessoas Jurídicas.</span>
-                                                    <button 
-                                                        type="button" 
-                                                        onClick={(e) => { e.preventDefault(); setNewCase({ ...newCase, clientName: toTitleCase(newCase.clientName || '') }); }}
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            const fixed = toTitleCase(newCase.clientName || '');
+                                                            setNewCase({ ...newCase, clientName: fixed });
+                                                            setClientSearch(fixed);
+                                                        }}
                                                         className="ml-auto flex items-center gap-1 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded font-bold transition-colors border border-amber-200 dark:border-amber-700/50"
                                                     >
                                                         <RotateCcw size={10} /> Corrigir
@@ -671,7 +713,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                 </div>
                                             )}
                                             {showClientDropdown && (
-                                                <div className="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-[60] max-h-60 overflow-y-auto custom-scrollbar animate-fade-in">
+                                                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-[60] max-h-48 overflow-y-auto custom-scrollbar animate-fade-in">
                                                     {clients
                                                         .filter(cli => normalizeText(cli.name).includes(normalizeText(clientSearch)))
                                                         .sort((a, b) => a.name.localeCompare(b.name))
@@ -688,7 +730,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                                     setClientSearch(cli.name);
                                                                     setShowClientDropdown(false);
                                                                 }}
-                                                                className="w-full p-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-sm text-slate-900 dark:text-slate-200 font-medium"
+                                                                className="w-full py-1.5 px-3 text-left hover:bg-slate-50 dark:hover:bg-dark-700 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors text-xs md:text-sm text-slate-900 dark:text-slate-200 font-medium"
                                                             >
                                                                 {cli.name}
                                                             </button>
@@ -697,46 +739,46 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                             )}
                                         </div>
                                     </div>
-                                    <div className="md:col-span-4">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Polo <span className="text-rose-500">*</span></label>
-                                        <div className="flex bg-slate-50 dark:bg-dark-900 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+                                    <div className="col-span-12 md:col-span-5">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Polo <span className="text-rose-500">*</span></label>
+                                        <div className="flex bg-slate-100 dark:bg-dark-900 rounded-lg p-0.5 border border-slate-200 dark:border-slate-700 h-[38px]">
                                             <button
                                                 type="button"
                                                 onClick={() => setNewCase({ ...newCase, clientPosition: 'Ativo' })}
-                                                className={`flex-1 py-2 rounded text-xs md:text-sm font-medium transition-all ${newCase.clientPosition === 'Ativo' ? 'bg-white dark:bg-dark-700 shadow text-green-600' : 'text-slate-400'}`}
+                                                className={`flex-1 rounded-md text-xs font-semibold transition-all ${newCase.clientPosition === 'Ativo' ? 'bg-white dark:bg-dark-700 shadow-sm text-green-600' : 'text-slate-500'}`}
                                             >
                                                 Ativo
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setNewCase({ ...newCase, clientPosition: 'Passivo' })}
-                                                className={`flex-1 py-2 rounded text-xs md:text-sm font-medium transition-all ${newCase.clientPosition === 'Passivo' ? 'bg-white dark:bg-dark-700 shadow text-rose-600' : 'text-slate-400'}`}
+                                                className={`flex-1 rounded-md text-xs font-semibold transition-all ${newCase.clientPosition === 'Passivo' ? 'bg-white dark:bg-dark-700 shadow-sm text-rose-600' : 'text-slate-500'}`}
                                             >
                                                 Passivo
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => setNewCase({ ...newCase, clientPosition: 'Terceiro Interessado' })}
-                                                className={`flex-1 py-2 rounded text-xs md:text-sm font-medium transition-all ${newCase.clientPosition === 'Terceiro Interessado' ? 'bg-white dark:bg-dark-700 shadow text-blue-600' : 'text-slate-400'}`}
+                                                className={`flex-1 rounded-md text-xs font-semibold transition-all ${newCase.clientPosition === 'Terceiro Interessado' ? 'bg-white dark:bg-dark-700 shadow-sm text-blue-600' : 'text-slate-500'}`}
                                             >
                                                 Terceiro Int.
                                             </button>
                                         </div>
                                     </div>
-                                    <div className="md:col-span-12">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Parte Contrária Principal <span className="text-rose-500">*</span></label>
+                                    <div className="col-span-12">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Parte Contrária Principal <span className="text-rose-500">*</span></label>
                                         <input
                                             placeholder="Nome da parte adversa"
                                             value={newCase.opposingParty}
                                             onChange={e => setNewCase({ ...newCase, opposingParty: e.target.value })}
-                                            className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                            className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                         />
                                         {isSuspiciouslyAllCaps(newCase.opposingParty || '') && (
-                                            <div className="mt-1 text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 py-1.5 px-2 rounded border border-amber-200 dark:border-amber-800/50 shadow-sm w-fit">
+                                            <div className="mt-1 text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-2 bg-amber-50 dark:bg-amber-900/20 py-1 px-2 rounded border border-amber-200 dark:border-amber-800/50 shadow-sm w-fit">
                                                 <AlertCircle size={12} className="shrink-0" />
                                                 <span>Dica: Evite usar apenas CAIXA ALTA, exceto para Pessoas Jurídicas.</span>
-                                                <button 
-                                                    type="button" 
+                                                <button
+                                                    type="button"
                                                     onClick={(e) => { e.preventDefault(); setNewCase({ ...newCase, opposingParty: toTitleCase(newCase.opposingParty || '') }); }}
                                                     className="ml-2 flex items-center gap-1 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded font-bold transition-colors border border-amber-200 dark:border-amber-700/50"
                                                 >
@@ -748,16 +790,16 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                 </div>
                             </section>
 
-                            {/* Section 5: Finance & Probability */}
-                            <section className="pb-4">
-                                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-                                    <span className="text-base">R$</span> 4. Dados Financeiros e Probabilidade
+                            {/* Section 4: Finance & Probability */}
+                            <section className="space-y-2">
+                                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 pb-1 border-b border-slate-100 dark:border-slate-700">
+                                    <span className="text-xs font-extrabold">R$</span> 4. Dados Financeiros e Probabilidade
                                 </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Valor da Causa</label>
+                                <div className="grid grid-cols-12 gap-2.5">
+                                    <div className="col-span-6 md:col-span-4">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Valor da Causa</label>
                                         <div className="relative">
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">R$</span>
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold">R$</span>
                                             <input
                                                 type="text"
                                                 placeholder="0,00"
@@ -766,25 +808,25 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                     const masked = maskCurrency(e.target.value);
                                                     setNewCase({ ...newCase, value: parseCurrency(masked) });
                                                 }}
-                                                className="w-full pl-10 pr-3 py-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                             />
                                         </div>
                                     </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data do Valor</label>
+                                    <div className="col-span-6 md:col-span-3">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Data do Valor</label>
                                         <input
                                             type="date"
                                             value={newCase.valueDate}
                                             onChange={e => setNewCase({ ...newCase, valueDate: e.target.value })}
-                                            className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                            className="w-full py-2 px-2.5 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
-                                    <div className="md:col-span-2">
-                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Probabilidade de Êxito/Perda</label>
+                                    <div className="col-span-12 md:col-span-5">
+                                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Probabilidade de Êxito/Perda</label>
                                         <select
                                             value={newCase.probability || ''}
                                             onChange={e => setNewCase({ ...newCase, probability: e.target.value })}
-                                            className="w-full p-3 rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
+                                            className="w-full py-2 px-2.5 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                         >
                                             <option value="">Selecione a probabilidade...</option>
                                             <option value="Perda Provável (75%)">Perda Provável (75%)</option>
@@ -797,28 +839,28 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                         </form>
                     </div>
 
-                    {/* RIGHT COLUMN: HUD Validator */}
-                    <div className="flex-[0.8] border-l border-slate-200 dark:border-slate-700/60 overflow-hidden relative flex flex-col bg-slate-50/50 dark:bg-dark-900/50">
+                    {/* RIGHT COLUMN: Slim HUD Validator */}
+                    <div className="w-full lg:w-[270px] xl:w-[290px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-700/60 overflow-hidden relative flex flex-col bg-slate-50/70 dark:bg-dark-900/50">
                         {/* Dot-grid background for light theme */}
                         <div
                             className="absolute inset-0 pointer-events-none opacity-30"
                             style={{
                                 backgroundImage: 'radial-gradient(circle, rgba(148,163,184,0.4) 1px, transparent 1px)',
-                                backgroundSize: '22px 22px',
+                                backgroundSize: '20px 20px',
                             }}
                         />
 
                         {/* HUD header bar */}
-                        <div className="relative z-10 flex items-center justify-between px-5 pt-4 pb-2 border-b border-slate-200 dark:border-slate-700/50 bg-white/50 dark:bg-dark-800/50">
-                            <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 rounded-full bg-primary-500 animate-pulse" />
-                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Validador de Processos</span>
+                        <div className="relative z-10 flex items-center justify-between px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-700/50 bg-white/60 dark:bg-dark-800/50">
+                            <div className="flex items-center gap-1.5">
+                                <div className="w-1.5 h-1.5 rounded-full bg-primary-500 animate-pulse" />
+                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Validador CNJ</span>
                             </div>
-                            <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 tracking-wider">CNJ API</span>
+                            <span className="text-[9px] font-mono text-slate-400 dark:text-slate-500 tracking-wider">DataJud API</span>
                         </div>
 
                         {/* Main HUD content */}
-                        <div className="flex-1 flex flex-col items-center justify-center relative p-6">
+                        <div className="flex-1 flex flex-col items-center justify-center relative p-4">
 
                             {/* Status text */}
                             <AnimatePresence mode="wait">
@@ -829,10 +871,10 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, y: -8 }}
                                         transition={{ duration: 0.3 }}
-                                        className="mb-6 text-center"
+                                        className="mb-4 text-center"
                                     >
-                                        <span className="text-xs font-medium tracking-wide uppercase px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-dark-800 text-slate-500 dark:text-slate-400 shadow-sm">
-                                            Aguardando Número CNJ
+                                        <span className="text-[10px] font-medium tracking-wide uppercase px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-dark-800 text-slate-500 dark:text-slate-400 shadow-sm">
+                                            Aguardando CNJ
                                         </span>
                                     </motion.div>
                                 )}
@@ -844,18 +886,18 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, y: -8 }}
                                         transition={{ duration: 0.3 }}
-                                        className="mb-6 text-center flex items-center gap-2 px-4 py-2 rounded-full border border-primary-200 dark:border-primary-900/50 bg-primary-50 dark:bg-primary-900/20 shadow-sm"
+                                        className="mb-4 text-center flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary-200 dark:border-primary-900/50 bg-primary-50 dark:bg-primary-900/20 shadow-sm"
                                     >
-                                        <span className="text-xs font-bold tracking-wide uppercase text-primary-600 dark:text-primary-400">
-                                            Validando processo...
+                                        <span className="text-[10px] font-bold tracking-wide uppercase text-primary-600 dark:text-primary-400">
+                                            Validando...
                                         </span>
-                                        <Loader2 size={14} className="animate-spin text-primary-600 dark:text-primary-400" />
+                                        <Loader2 size={12} className="animate-spin text-primary-600 dark:text-primary-400" />
                                     </motion.div>
                                 )}
                             </AnimatePresence>
 
                             {/* Document wireframe + laser container */}
-                            <div className="relative mb-6" style={{ width: 160, height: 210 }}>
+                            <div className="relative mb-4" style={{ width: 112, height: 146 }}>
                                 {/* Document ghost wireframe */}
                                 <motion.div
                                     className="absolute inset-0 rounded-lg bg-white dark:bg-dark-800 border border-slate-200 dark:border-slate-700 shadow-md"
@@ -878,14 +920,14 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                     }}
                                 >
                                     {/* Document lines skeleton */}
-                                    <div className="absolute inset-4 flex flex-col gap-2.5 justify-start pt-2">
-                                        <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700 w-3/4" />
-                                        <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-700/50 w-1/2" />
-                                        <div className="h-px my-1 bg-slate-100 dark:bg-slate-700/50" />
+                                    <div className="absolute inset-3 flex flex-col gap-2 justify-start pt-1.5">
+                                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 w-3/4" />
+                                        <div className="h-1 rounded-full bg-slate-100 dark:bg-slate-700/50 w-1/2" />
+                                        <div className="h-px my-0.5 bg-slate-100 dark:bg-slate-700/50" />
                                         {[90, 75, 85, 65, 80].map((w, i) => (
                                             <div
                                                 key={i}
-                                                className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700"
+                                                className="h-1 rounded-full bg-slate-200 dark:bg-slate-700"
                                                 style={{ width: `${w}%` }}
                                             />
                                         ))}
@@ -899,8 +941,8 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                 initial={{ opacity: 0, scale: 0.8 }}
                                                 animate={{ opacity: 1, scale: 1 }}
                                             >
-                                                <div className="bg-emerald-100 dark:bg-emerald-900/30 p-3 rounded-full text-emerald-600 dark:text-emerald-400">
-                                                    <CheckCircle size={40} strokeWidth={2} />
+                                                <div className="bg-emerald-100 dark:bg-emerald-900/30 p-2.5 rounded-full text-emerald-600 dark:text-emerald-400">
+                                                    <CheckCircle size={30} strokeWidth={2} />
                                                 </div>
                                             </motion.div>
                                         )}
@@ -910,8 +952,8 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                 initial={{ opacity: 0, scale: 0.8 }}
                                                 animate={{ opacity: 1, scale: 1 }}
                                             >
-                                                <div className="bg-amber-100 dark:bg-amber-900/30 p-3 rounded-full text-amber-600 dark:text-amber-400">
-                                                    <AlertCircle size={40} strokeWidth={2} />
+                                                <div className="bg-amber-100 dark:bg-amber-900/30 p-2.5 rounded-full text-amber-600 dark:text-amber-400">
+                                                    <AlertCircle size={30} strokeWidth={2} />
                                                 </div>
                                             </motion.div>
                                         )}
@@ -921,8 +963,8 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                 initial={{ opacity: 0, scale: 0.8 }}
                                                 animate={{ opacity: 1, scale: 1 }}
                                             >
-                                                <div className="bg-rose-100 dark:bg-rose-900/30 p-3 rounded-full text-rose-600 dark:text-rose-400">
-                                                    <Search size={40} strokeWidth={2} />
+                                                <div className="bg-rose-100 dark:bg-rose-900/30 p-2.5 rounded-full text-rose-600 dark:text-rose-400">
+                                                    <Search size={30} strokeWidth={2} />
                                                 </div>
                                             </motion.div>
                                         )}
@@ -934,7 +976,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                     {validateState === 'scanning' && (
                                         <motion.div
                                             key="laser"
-                                            className="absolute left-[-10px] right-[-10px] z-20 pointer-events-none"
+                                            className="absolute left-[-8px] right-[-8px] z-20 pointer-events-none"
                                             style={{
                                                 height: 2,
                                                 borderRadius: 2,
@@ -953,6 +995,12 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                 </AnimatePresence>
                             </div>
 
+                            {validateState === 'idle' && (
+                                <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center max-w-[200px] leading-relaxed">
+                                    Digite o número CNJ e clique em <span className="font-semibold text-slate-500 dark:text-slate-400">Validar</span> para importar dados do DataJud.
+                                </p>
+                            )}
+
                             {/* Result Messages & Actions */}
                             <AnimatePresence mode="wait">
                                 {validateState === 'validated' && (
@@ -960,18 +1008,20 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                         key="result"
                                         initial={{ opacity: 0, y: 10 }}
                                         animate={{ opacity: 1, y: 0 }}
-                                        className="w-full max-w-[280px] text-center flex flex-col items-center"
+                                        className="w-full max-w-[240px] text-center flex flex-col items-center"
                                     >
                                         {validationResult === 'found_new' && (
                                             <>
-                                                <h4 className="text-emerald-600 dark:text-emerald-400 font-bold mb-1">Processo Encontrado</h4>
-                                                <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
-                                                    O processo foi localizado na base do CNJ e está pronto para ser cadastrado.
+                                                <h4 className="text-sm text-emerald-600 dark:text-emerald-400 font-bold mb-1">Processo Encontrado</h4>
+                                                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-snug">
+                                                    Localizado na base do CNJ e pronto para ser cadastrado.
                                                 </p>
                                                 <button
+                                                    type="button"
                                                     onClick={(e) => {
                                                         e.preventDefault();
                                                         if (dataJudResult) {
+                                                            const activeClient = dataJudResult.polos?.find(p => p.polo === 'AT')?.partes[0]?.nome;
                                                             setNewCase(prev => ({
                                                                 ...prev,
                                                                 title: dataJudResult.assuntos?.[0]?.nome || prev.title,
@@ -979,40 +1029,41 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                                 tribunal: dataJudResult.tribunal || prev.tribunal,
                                                                 subject: dataJudResult.assuntos?.[0]?.nome || prev.subject,
                                                                 value: dataJudResult.valorCausa || prev.value,
-                                                                clientName: dataJudResult.polos?.find(p => p.polo === 'AT')?.partes[0]?.nome || prev.clientName,
+                                                                clientName: activeClient || prev.clientName,
                                                                 opposingParty: dataJudResult.polos?.find(p => p.polo === 'PA')?.partes[0]?.nome || prev.opposingParty
                                                             }));
+                                                            if (activeClient) setClientSearch(activeClient);
                                                         }
                                                     }}
-                                                    className="w-full py-2 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 rounded-lg text-sm font-medium hover:bg-emerald-100 transition-colors flex items-center justify-center gap-2"
+                                                    className="w-full py-2 px-3 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-bold hover:bg-emerald-100 transition-colors flex items-center justify-center gap-1.5"
                                                 >
-                                                    <Download size={14} /> Preencher Formulário
+                                                    <Download size={13} /> Preencher Formulário
                                                 </button>
                                             </>
                                         )}
 
                                         {validationResult === 'found_existing' && existingCase && (
                                             <>
-                                                <h4 className="text-amber-600 dark:text-amber-500 font-bold mb-1">Já Cadastrado</h4>
-                                                <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
-                                                    Este número de processo já está vinculado a um caso existente na sua base.
+                                                <h4 className="text-sm text-amber-600 dark:text-amber-500 font-bold mb-1">Já Cadastrado</h4>
+                                                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-2.5 leading-snug">
+                                                    Este número já está vinculado a um processo existente.
                                                 </p>
-                                                <div className="w-full bg-white dark:bg-dark-800 border border-amber-200 dark:border-amber-900/50 p-3 rounded-lg text-left">
-                                                    <p className="text-[10px] font-bold text-slate-400 uppercase mb-0.5">Processo Existente</p>
-                                                    <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{existingCase.title || existingCase.number}</p>
-                                                    <p className="text-xs text-slate-500 truncate mt-1">{existingCase.clientName} vs {existingCase.opposingParty}</p>
+                                                <div className="w-full bg-white dark:bg-dark-800 border border-amber-200 dark:border-amber-900/50 p-2.5 rounded-lg text-left">
+                                                    <p className="text-[9px] font-bold text-slate-400 uppercase mb-0.5">Processo Existente</p>
+                                                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{existingCase.title || existingCase.number}</p>
+                                                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{existingCase.clientName} vs {existingCase.opposingParty}</p>
                                                 </div>
                                             </>
                                         )}
 
                                         {validationResult === 'not_found' && (
                                             <>
-                                                <h4 className="text-rose-600 dark:text-rose-400 font-bold mb-1">Não Localizado</h4>
-                                                <p className="text-xs text-slate-600 dark:text-slate-400 mb-2">
-                                                    O processo não foi encontrado no DataJud. Pode estar em <b>segredo de justiça</b> ou a numeração está incorreta.
+                                                <h4 className="text-sm text-rose-600 dark:text-rose-400 font-bold mb-1">Não Localizado</h4>
+                                                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-1.5 leading-snug">
+                                                    Não encontrado no DataJud. Pode estar em <b>segredo de justiça</b> ou numeração incorreta.
                                                 </p>
-                                                <p className="text-xs text-slate-500 dark:text-slate-500 italic">
-                                                    Verifique o número, mas você ainda pode prosseguir preenchendo o formulário manualmente.
+                                                <p className="text-[11px] text-slate-500 italic leading-snug">
+                                                    Você pode prosseguir preenchendo manualmente.
                                                 </p>
                                             </>
                                         )}
@@ -1022,7 +1073,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                         </div>
 
                         {/* HUD footer telemetry */}
-                        <div className="relative z-10 px-5 py-2.5 border-t border-slate-200 dark:border-slate-700/50 bg-white/50 dark:bg-dark-800/50 flex items-center justify-between">
+                        <div className="relative z-10 px-3.5 py-2 border-t border-slate-200 dark:border-slate-700/50 bg-white/60 dark:bg-dark-800/50 flex items-center justify-between">
                             <span className="text-[9px] font-mono text-slate-400 dark:text-slate-500 tracking-widest uppercase">
                                 {validateState === 'idle' && 'STATUS: STANDBY'}
                                 {validateState === 'scanning' && 'STATUS: SCANNING'}
@@ -1048,17 +1099,25 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                     </div>
                 </div>
 
-                {/* Footer Content */}
-                <div className="p-4 md:p-6 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3 bg-slate-50 dark:bg-dark-900/50 shrink-0 z-20">
-                    <button onClick={onClose} className="px-6 py-3 rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-white font-medium transition-colors">
+                {/* Compact Footer */}
+                <div className="px-4 md:px-5 py-3 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2.5 bg-slate-50/80 dark:bg-dark-900/50 shrink-0 z-20">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="px-5 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-white font-medium transition-colors"
+                    >
                         Cancelar
                     </button>
-                    <button type="submit" form="newCaseForm" className="px-8 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-bold shadow-lg shadow-primary-500/20 active:scale-95 transition-all flex items-center gap-2">
-                        {isEditing ? <Check size={18} /> : <Briefcase size={18} />}
+                    <button
+                        type="submit"
+                        form="newCaseForm"
+                        className="px-6 py-2 text-sm bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-bold shadow-lg shadow-primary-500/20 active:scale-95 transition-all flex items-center gap-2"
+                    >
+                        {isEditing ? <Check size={16} /> : <Briefcase size={16} />}
                         {isEditing ? 'Salvar Alterações' : 'Cadastrar Processo'}
                     </button>
                 </div>
             </div>
-        </div >
+        </div>
     );
 };
