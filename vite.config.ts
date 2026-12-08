@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'icon-192.png', 'icon-512.png'],
         manifest: {
           name: 'Advocacia',
@@ -51,6 +51,10 @@ export default defineConfig(({ mode }) => {
           ]
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/cdn\.tailwindcss\.com/,

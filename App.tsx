@@ -7,16 +7,49 @@ import { Navbar } from './components/Navbar';
 import { SearchModal } from './components/SearchModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-const Dashboard = React.lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
-const Cases = React.lazy(() => import('./pages/Cases').then(m => ({ default: m.Cases })));
-const Deadlines = React.lazy(() => import('./pages/Deadlines').then(m => ({ default: m.Deadlines })));
-const Calendario = React.lazy(() => import('./pages/Calendario').then(m => ({ default: m.Calendario })));
-const Clients = React.lazy(() => import('./pages/Clients').then(m => ({ default: m.Clients })));
-const Settings = React.lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
-const Team = React.lazy(() => import('./pages/Team').then(m => ({ default: m.Team })));
-const Publications = React.lazy(() => import('./pages/Publications').then(m => ({ default: m.Publications })));
-const Calculations = React.lazy(() => import('./pages/Calculations'));
-const Receipts = React.lazy(() => import('./pages/Receipts').then(m => ({ default: m.Receipts })));
+const CHUNK_RELOAD_KEY = 'lexprime_chunk_reload_at';
+
+const isChunkLoadError = (error: unknown): boolean => {
+  const msg = String((error as { message?: string })?.message || error || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch dynamically imported module') ||
+    msg.includes('importing a module script failed') ||
+    msg.includes('error loading dynamically imported module') ||
+    msg.includes('loading chunk')
+  );
+};
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return React.lazy(async () => {
+    try {
+      return await importer();
+    } catch (error) {
+      if (isChunkLoadError(error)) {
+        const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+        if (Date.now() - lastReload > 15000) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+          // Keep Suspense pending while browser reloads so ErrorBoundary doesn't flash
+          return new Promise<{ default: T }>(() => {});
+        }
+      }
+      throw error;
+    }
+  });
+}
+
+const Dashboard = lazyWithRetry(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const Cases = lazyWithRetry(() => import('./pages/Cases').then(m => ({ default: m.Cases })));
+const Deadlines = lazyWithRetry(() => import('./pages/Deadlines').then(m => ({ default: m.Deadlines })));
+const Calendario = lazyWithRetry(() => import('./pages/Calendario').then(m => ({ default: m.Calendario })));
+const Clients = lazyWithRetry(() => import('./pages/Clients').then(m => ({ default: m.Clients })));
+const Settings = lazyWithRetry(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
+const Team = lazyWithRetry(() => import('./pages/Team').then(m => ({ default: m.Team })));
+const Publications = lazyWithRetry(() => import('./pages/Publications').then(m => ({ default: m.Publications })));
+const Calculations = lazyWithRetry(() => import('./pages/Calculations'));
+const Receipts = lazyWithRetry(() => import('./pages/Receipts').then(m => ({ default: m.Receipts })));
 
 const PageLoader: React.FC<{ theme?: string }> = ({ theme }) => (
   <div className="flex-1 h-full min-h-[240px] flex items-center justify-center p-8">

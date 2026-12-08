@@ -29,11 +29,28 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   handleReset = () => {
+    const msg = (this.state.errorMessage || '').toLowerCase();
+    const isChunkError =
+      msg.includes('failed to fetch dynamically imported module') ||
+      msg.includes('importing a module script failed') ||
+      msg.includes('error loading dynamically imported module') ||
+      msg.includes('loading chunk');
+    if (isChunkError) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, errorMessage: '' });
   };
 
   render() {
     if (this.state.hasError) {
+      const msg = (this.state.errorMessage || '').toLowerCase();
+      const isChunkError =
+        msg.includes('failed to fetch dynamically imported module') ||
+        msg.includes('importing a module script failed') ||
+        msg.includes('error loading dynamically imported module') ||
+        msg.includes('loading chunk');
+
       return (
         <div className="min-h-[320px] w-full flex items-center justify-center p-6 bg-slate-50 text-slate-800">
           <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl shadow-sm p-6 text-center space-y-4">
@@ -42,10 +59,14 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             </div>
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-slate-900">
-                {this.props.fallbackTitle || 'Algo deu errado ao carregar esta tela'}
+                {isChunkError
+                  ? 'Atualização do sistema disponível'
+                  : this.props.fallbackTitle || 'Algo deu errado ao carregar esta tela'}
               </h2>
               <p className="text-sm text-slate-500">
-                Ocorreu uma falha inesperada. Você pode tentar novamente ou recarregar o sistema.
+                {isChunkError
+                  ? 'Uma nova versão foi publicada ou a conexão oscilou ao baixar este módulo. Recarregue para sincronizar.'
+                  : 'Ocorreu uma falha inesperada. Você pode tentar novamente ou recarregar o sistema.'}
               </p>
               {this.state.errorMessage && (
                 <p className="text-xs text-slate-400 font-mono bg-slate-50 rounded-lg p-2 mt-2 break-words">
