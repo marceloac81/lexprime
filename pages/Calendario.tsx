@@ -4,6 +4,8 @@ import { useStore } from '../context/Store';
 import { ChevronLeft, ChevronRight, Plus, Clock, Search, CheckCircle2, AlertCircle, X, Edit, ChevronDown, User, MapPin, RefreshCw, Copy, Globe, Smartphone, Check, Trash2, RotateCcw, CalendarIcon } from '../components/Icons';
 import { supabase } from '../utils/supabaseClient';
 import { calculateDeadline, formatDate } from '../utils/dateUtils';
+import { getInitials } from '../utils/textUtils';
+import { getAvatarColorStyles } from '../utils/styleUtils';
 import { Deadline, Case, Holiday } from '../types';
 
 import { CalculatorModal } from '../components/CalculatorModal';
@@ -11,7 +13,7 @@ import { CalculatorModal } from '../components/CalculatorModal';
 export const Calendario: React.FC = () => {
     const { theme, appointments, deadlines, cases, addDeadline, updateDeadline, deleteDeadline, holidays, teamMembers, isLoading, setIsLoading, clients, addClient, updateClient, deleteClient, clearClients, addNotification, pendingAction, setPendingAction, currentUser } = useStore();
     const [currentDate, setCurrentDate] = useState(new Date());
-    const [selectedDateStr, setSelectedDateStr] = useState(new Date().toISOString().split('T')[0]);
+    const [selectedDateStr, setSelectedDateStr] = useState(new Date().toLocaleDateString('en-CA'));
 
     // State for modals & picker
     const [showNewModal, setShowNewModal] = useState(false);
@@ -19,6 +21,8 @@ export const Calendario: React.FC = () => {
     const [showMonthPicker, setShowMonthPicker] = useState(false);
     const [showSyncModal, setShowSyncModal] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [copiedDeadlineId, setCopiedDeadlineId] = useState<string | null>(null);
+    const [scope, setScope] = useState<'all' | 'mine'>('all');
     const [activeSyncTab, setActiveSyncTab] = useState<'outlook' | 'google' | 'iphone'>('outlook');
     const [syncToken, setSyncToken] = useState<string>('');
     const [isResettingToken, setIsResettingToken] = useState(false);
@@ -44,7 +48,7 @@ export const Calendario: React.FC = () => {
     const goToToday = () => {
         const today = new Date();
         setCurrentDate(today);
-        setSelectedDateStr(today.toISOString().split('T')[0]);
+        setSelectedDateStr(today.toLocaleDateString('en-CA'));
     };
 
     // Picker Logic
@@ -67,11 +71,53 @@ export const Calendario: React.FC = () => {
         'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
     ];
 
+    // Local today & tomorrow strings
+    const nowLocal = new Date();
+    const todayStr = nowLocal.toLocaleDateString('en-CA');
+    const tomorrowLocal = new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate() + 1);
+    const tomorrowStr = tomorrowLocal.toLocaleDateString('en-CA');
+
+    const myTeamIds = new Set<string>();
+    if (currentUser?.id) myTeamIds.add(currentUser.id);
+    if (currentUser) {
+        const userEmail = currentUser.email?.trim().toLowerCase();
+        const userName = currentUser.name?.trim().toLowerCase();
+        for (const member of teamMembers) {
+            if (
+                member.id === currentUser.id ||
+                (userEmail && member.email?.trim().toLowerCase() === userEmail) ||
+                (userName && member.name?.trim().toLowerCase() === userName)
+            ) {
+                myTeamIds.add(member.id);
+            }
+        }
+    }
+
+    const isAssignedToMe = (d: Deadline) => {
+        if (d.assignedIds && d.assignedIds.length > 0) {
+            return d.assignedIds.some(id => myTeamIds.has(id));
+        }
+        return Boolean(d.assignedTo && myTeamIds.has(d.assignedTo));
+    };
+
     // Get selected day items
     const selectedDeadlines = deadlines.filter(d => d.dueDate === selectedDateStr);
+    const displayedDeadlines = (scope === 'mine' ? selectedDeadlines.filter(isAssignedToMe) : selectedDeadlines)
+        .slice()
+        .sort((a, b) => (a.startTime || '09:00').localeCompare(b.startTime || '09:00'));
     const selectedAppointments = appointments.filter(a => a.date.startsWith(selectedDateStr));
-    const hasItems = selectedDeadlines.length > 0 || selectedAppointments.length > 0;
     const selectedDateObj = new Date(selectedDateStr + 'T12:00:00'); // Safe parse
+    const formattedSelectedDate = (() => {
+        const raw = selectedDateObj.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+        return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
+    })();
+
+    const handleCopyProcess = (e: React.MouseEvent, processNum: string, deadlineId: string) => {
+        e.stopPropagation();
+        navigator.clipboard?.writeText(processNum);
+        setCopiedDeadlineId(deadlineId);
+        setTimeout(() => setCopiedDeadlineId(prev => (prev === deadlineId ? null : prev)), 1500);
+    };
 
     const handleEditDeadline = (d: Deadline) => {
         setEditingDeadline(d);
@@ -253,7 +299,7 @@ export const Calendario: React.FC = () => {
                                     const dayAppointments = appointments
                                         .filter(a => a.date.startsWith(dateStr))
                                         .sort((a, b) => a.date.substring(11, 16).localeCompare(b.date.substring(11, 16)));
-                                    const isToday = new Date().toISOString().split('T')[0] === dateStr;
+                                    const isToday = todayStr === dateStr;
                                     const isSelected = selectedDateStr === dateStr;
 
                                     return (
@@ -303,79 +349,211 @@ export const Calendario: React.FC = () => {
 
                     {/* EVENTS PANEL */}
                     <div className={`flex-1 min-w-[320px] lg:max-w-md flex flex-col rounded-2xl border shadow-sm overflow-hidden ${theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700'}`}>
-                        <div className={`p-6 border-b flex justify-between items-center ${theme === 'hybrid' ? 'border-[#354751] bg-[#202c33]/50' : 'border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-dark-900/50'}`}>
-                            <div>
-                                <h2 className={`text-xl font-bold capitalize ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>
-                                    {selectedDateObj.toLocaleDateString('pt-BR', { weekday: 'long' })}, {selectedDateObj.getDate()} de {selectedDateObj.toLocaleDateString('pt-BR', { month: 'long' })}
+                        <div className={`p-4 md:p-5 border-b flex items-start justify-between gap-3 ${theme === 'hybrid' ? 'border-[#354751] bg-[#202c33]/50' : 'border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-dark-900/50'}`}>
+                            <div className="min-w-0">
+                                <h2 className={`text-base md:text-lg font-bold leading-snug ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>
+                                    {formattedSelectedDate}
                                 </h2>
-                                <p className={`text-xs mt-1 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
-                                    {selectedDeadlines.length} prazos • {selectedAppointments.length} eventos
+                                <p className={`text-xs mt-0.5 tabular-nums ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
+                                    {displayedDeadlines.length} {displayedDeadlines.length === 1 ? 'prazo' : 'prazos'}
+                                    {selectedAppointments.length > 0 ? ` • ${selectedAppointments.length} ${selectedAppointments.length === 1 ? 'evento' : 'eventos'}` : ''}
                                 </p>
+                            </div>
+                            <div className={`inline-flex p-0.5 rounded-lg text-[11px] font-semibold shrink-0 ${theme === 'hybrid' ? 'bg-[#111b21]' : 'bg-slate-100'}`}>
+                                <button
+                                    type="button"
+                                    onClick={() => setScope('all')}
+                                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                                        scope === 'all'
+                                            ? (theme === 'hybrid' ? 'bg-[#00a884] text-[#111b21]' : 'bg-white text-slate-900 shadow-sm')
+                                            : (theme === 'hybrid' ? 'text-[#aebac1] hover:text-white' : 'text-slate-500 hover:text-slate-800')
+                                    }`}
+                                >
+                                    Todos
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setScope('mine')}
+                                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                                        scope === 'mine'
+                                            ? (theme === 'hybrid' ? 'bg-[#00a884] text-[#111b21]' : 'bg-white text-slate-900 shadow-sm')
+                                            : (theme === 'hybrid' ? 'text-[#aebac1] hover:text-white' : 'text-slate-500 hover:text-slate-800')
+                                    }`}
+                                >
+                                    Meus
+                                </button>
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
-                            {selectedDeadlines.length === 0 && selectedAppointments.length === 0 ? (
+                        <div className="flex-1 overflow-y-auto p-4 space-y-1.5 custom-scrollbar">
+                            {displayedDeadlines.length === 0 && selectedAppointments.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center h-full text-slate-400 py-12">
-                                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${theme === 'hybrid' ? 'bg-[#354751] text-[#aebac1]' : 'bg-slate-50 dark:bg-dark-900 text-slate-300'}`}>
-                                        <Clock size={32} />
+                                    <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${theme === 'hybrid' ? 'bg-[#354751] text-[#aebac1]' : 'bg-slate-50 dark:bg-dark-900 text-slate-300'}`}>
+                                        <Clock size={28} />
                                     </div>
-                                    <p className={`text-sm font-medium ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'}`}>Nenhum compromisso para hoje</p>
+                                    <p className={`text-sm font-medium ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
+                                        {scope === 'mine' ? 'Nenhum prazo atribuído a você neste dia.' : 'Nenhum prazo para este dia.'}
+                                    </p>
                                 </div>
                             ) : (
                                 <>
-                                    {selectedDeadlines
-                                        .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''))
-                                        .map(deadline => {
-                                            const dCase = cases.find(c => c.id === deadline.caseId);
-                                            const clientName = dCase?.clientName || deadline.customerName || 'Não informado';
-                                            const procNum = dCase?.number || 'Avulso';
-                                            const statusLabel = deadline.status === 'Done' ? 'Concluído' : deadline.status === 'Canceled' ? 'Cancelado' : 'Pendente';
-                                            const statusColor = deadline.status === 'Done' ? 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400' : deadline.status === 'Canceled' ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400' : 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400';
+                                    {displayedDeadlines.map(deadline => {
+                                        const associatedCase = cases.find(c => c.id === deadline.caseId);
+                                        const clientName = associatedCase ? associatedCase.clientName : (deadline.customerName || 'Avulso');
+                                        const processNumber = associatedCase ? associatedCase.number : '';
+                                        const timeStr = (deadline.startTime || '09:00').slice(0, 5);
+                                        const isDone = deadline.status === 'Done' || deadline.isDone;
+                                        const isCanceled = deadline.status === 'Canceled';
+                                        const isUrgent = deadline.priority === 'High' || (!isDone && !isCanceled && selectedDateStr < todayStr);
+                                        const isTodayGroup = selectedDateStr === todayStr && !isDone && !isCanceled;
 
-                                            return (
-                                                <div key={deadline.id} className={`group p-4 rounded-xl border shadow-sm hover:shadow-md transition-all relative overflow-hidden ${theme === 'hybrid' ? 'bg-[#354751] border-[#00a884]/30 hover:border-[#00a884]/50' : 'bg-white dark:bg-dark-900 border-slate-100 dark:border-slate-700'}`}>
-                                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${deadline.priority === 'High' ? 'bg-rose-500' : 'bg-amber-500'}`} />
-                                                    <div className="flex justify-between items-start">
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="flex items-center gap-2 mb-1">
-                                                                <span className={`text-xs font-mono font-bold transition-colors ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'}`}>{(deadline.startTime || 'O dia todo').slice(0, 5)}</span>
-                                                                <span className={`text-[9px] uppercase font-black px-2 py-0.5 rounded-full ${statusColor}`}>
-                                                                    {statusLabel}
-                                                                </span>
-                                                            </div>
-                                                            <h4 className={`font-bold leading-tight mb-0.5 truncate ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-800 dark:text-slate-200'}`}>{deadline.title}</h4>
-                                                            <p className={`text-sm font-semibold truncate mb-1 ${theme === 'hybrid' ? 'text-[#d1d7db]' : 'text-slate-600 dark:text-slate-400'}`}>{clientName}</p>
-                                                            <div className={`text-xs font-mono ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400 dark:text-slate-500'}`}>
-                                                                {procNum}
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex flex-col items-end shrink-0 ml-2">
-                                                            <button onClick={() => handleEditDeadline(deadline)} className={`p-1 transition-colors ${theme === 'hybrid' ? 'text-[#354751] hover:text-[#00a884]' : 'text-slate-300 hover:text-primary-500'}`}>
-                                                                <Edit size={16} />
+                                        const barClass = isDone
+                                            ? 'border-l-emerald-500'
+                                            : isCanceled
+                                                ? 'border-l-slate-400 opacity-60'
+                                                : isUrgent
+                                                    ? 'border-l-rose-500'
+                                                    : selectedDateStr === todayStr
+                                                        ? 'border-l-amber-500'
+                                                        : selectedDateStr === tomorrowStr
+                                                            ? 'border-l-blue-500'
+                                                            : (theme === 'hybrid' ? 'border-l-[#00a884]' : 'border-l-emerald-500');
+
+                                        const assignedList = (deadline.assignedIds && deadline.assignedIds.length > 0
+                                            ? deadline.assignedIds
+                                            : deadline.assignedTo ? [deadline.assignedTo] : []
+                                        )
+                                            .map(id => teamMembers.find(t => t.id === id))
+                                            .filter(Boolean) as typeof teamMembers;
+
+                                        return (
+                                            <div
+                                                key={deadline.id}
+                                                onClick={() => handleEditDeadline(deadline)}
+                                                className={`flex items-stretch justify-between gap-2 pl-2.5 pr-2.5 py-2 rounded-lg border-l-[3px] cursor-pointer group transition-colors ${barClass} ${
+                                                    isTodayGroup
+                                                        ? (theme === 'hybrid'
+                                                            ? 'bg-amber-500/10 hover:bg-amber-500/15'
+                                                            : 'bg-amber-50/75 hover:bg-amber-50 dark:bg-amber-900/15 dark:hover:bg-amber-900/25')
+                                                        : (theme === 'hybrid'
+                                                            ? 'bg-[#202c33]/70 hover:bg-[#354751]'
+                                                            : 'bg-slate-50/80 hover:bg-slate-100/90 dark:bg-dark-900/50 dark:hover:bg-dark-900')
+                                                }`}
+                                            >
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <p
+                                                            className={`text-[13px] font-bold truncate leading-snug transition-colors ${
+                                                                isDone || isCanceled ? 'line-through opacity-75 ' : ''
+                                                            }${
+                                                                theme === 'hybrid'
+                                                                    ? 'text-[#e9edef] group-hover:text-[#00a884]'
+                                                                    : 'text-slate-900 dark:text-white group-hover:text-blue-600'
+                                                            }`}
+                                                            title={deadline.title}
+                                                        >
+                                                            {deadline.title}
+                                                        </p>
+                                                        {isDone && (
+                                                            <span className={`shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                                                theme === 'hybrid' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'
+                                                            }`}>
+                                                                Concluído
+                                                            </span>
+                                                        )}
+                                                        {isCanceled && (
+                                                            <span className={`shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                                                theme === 'hybrid' ? 'bg-slate-500/20 text-slate-300' : 'bg-slate-200 text-slate-600'
+                                                            }`}>
+                                                                Cancelado
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p
+                                                        className={`text-xs font-medium truncate mt-0.5 ${theme === 'hybrid' ? 'text-[#d1d7db]' : 'text-slate-600 dark:text-slate-400'}`}
+                                                        title={clientName}
+                                                    >
+                                                        {clientName}
+                                                    </p>
+                                                    {processNumber && (
+                                                        <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                                                            <span className={`text-[10.5px] truncate tabular-nums ${theme === 'hybrid' ? 'text-[#8696a0]' : 'text-slate-400'}`}>
+                                                                {processNumber}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => handleCopyProcess(e, processNumber, deadline.id)}
+                                                                title="Copiar número do processo"
+                                                                className={`shrink-0 p-0.5 rounded transition-colors ${
+                                                                    copiedDeadlineId === deadline.id
+                                                                        ? 'text-emerald-600'
+                                                                        : theme === 'hybrid'
+                                                                            ? 'text-[#8696a0] hover:text-[#e9edef]'
+                                                                            : 'text-slate-400 hover:text-slate-700'
+                                                                }`}
+                                                            >
+                                                                {copiedDeadlineId === deadline.id ? <Check size={11} strokeWidth={3} /> : <Copy size={11} />}
                                                             </button>
                                                         </div>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-
-                                    {selectedAppointments.map(appointment => (
-                                        <div key={appointment.id} className={`p-4 rounded-xl border shadow-sm hover:shadow-md transition-all relative overflow-hidden ${theme === 'hybrid' ? 'bg-[#354751] border-[#00a884]/30 hover:border-[#00a884]/50' : 'bg-white dark:bg-dark-900 border-slate-100 dark:border-slate-700'}`}>
-                                            <div className={`absolute left-0 top-0 bottom-0 w-1 ${theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-primary-500'}`} />
-                                            <div className="flex justify-between items-start">
-                                                <div>
-                                                    <div className="flex items-center gap-2 mb-1">
-                                                        <span className={`text-xs font-mono font-bold ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'}`}>{appointment.date.substring(11, 16) || 'O dia todo'}</span>
-                                                        <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded ${theme === 'hybrid' ? 'bg-[#00a884]/10 text-[#00a884]' : 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400'}`}>Evento</span>
-                                                    </div>
-                                                    <h4 className={`font-bold leading-tight mb-1 ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-800 dark:text-slate-200'}`}>{appointment.title}</h4>
-                                                    {appointment.location && (
-                                                        <p className={`text-xs flex items-center gap-1 mt-1 ${theme === 'hybrid' ? 'text-[#d1d7db]' : 'text-slate-500'}`}>
-                                                            <MapPin size={12} /> {appointment.location}
-                                                        </p>
                                                     )}
                                                 </div>
+
+                                                <div className="flex flex-col items-end justify-between shrink-0 tabular-nums">
+                                                    <p className={`text-[10.5px] font-semibold leading-tight ${
+                                                        theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-700 dark:text-slate-300'
+                                                    }`}>
+                                                        {timeStr}
+                                                    </p>
+                                                    {assignedList.length > 0 && (
+                                                        <div className="flex -space-x-1.5 items-center mt-1">
+                                                            {assignedList.slice(0, 2).map(member => (
+                                                                <div
+                                                                    key={member.id}
+                                                                    title={member.name}
+                                                                    className={`w-5 h-5 rounded-full border flex items-center justify-center text-[8px] font-bold overflow-hidden shadow-sm ${getAvatarColorStyles(member.avatarColor || 'blue')}`}
+                                                                >
+                                                                    {member.photo ? (
+                                                                        <img src={member.photo} alt={member.name} className="w-full h-full object-cover" />
+                                                                    ) : (
+                                                                        getInitials(member.name, member.initials)
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                            {assignedList.length > 2 && (
+                                                                <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-[8px] font-bold ${
+                                                                    theme === 'hybrid' ? 'bg-[#111b21] border-[#354751] text-[#aebac1]' : 'bg-slate-100 border-slate-200 text-slate-600'
+                                                                }`}>
+                                                                    +{assignedList.length - 2}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+
+                                    {selectedAppointments.map(appointment => (
+                                        <div
+                                            key={appointment.id}
+                                            className={`flex items-stretch justify-between gap-2 pl-2.5 pr-2.5 py-2 rounded-lg border-l-[3px] transition-colors ${
+                                                theme === 'hybrid' ? 'border-l-[#00a884] bg-[#202c33]/70' : 'border-l-purple-500 bg-slate-50/80'
+                                            }`}
+                                        >
+                                            <div className="flex-1 min-w-0">
+                                                <p className={`text-[13px] font-bold truncate leading-snug ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>
+                                                    {appointment.title}
+                                                </p>
+                                                {(appointment as any).location && (
+                                                    <p className={`text-xs flex items-center gap-1 mt-0.5 truncate ${theme === 'hybrid' ? 'text-[#d1d7db]' : 'text-slate-500'}`}>
+                                                        <MapPin size={11} /> {(appointment as any).location}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="flex flex-col items-end justify-start shrink-0 tabular-nums">
+                                                <p className={`text-[10.5px] font-semibold leading-tight ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-700'}`}>
+                                                    {appointment.date.substring(11, 16) || '09:00'}
+                                                </p>
                                             </div>
                                         </div>
                                     ))}
@@ -383,9 +561,13 @@ export const Calendario: React.FC = () => {
                             )}
                             <button
                                 onClick={() => setShowNewModal(true)}
-                                className={`w-full py-3 mt-4 border rounded-xl font-bold text-xs uppercase tracking-widest transition-all border-dashed ${theme === 'hybrid' ? 'bg-[#354751] border-[#425866] text-[#e9edef] hover:bg-[#425866]' : 'bg-slate-50 dark:bg-dark-900 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-dark-700'}`}
+                                className={`w-full py-2.5 !mt-3 border rounded-lg font-bold text-xs uppercase tracking-wider transition-all border-dashed flex items-center justify-center gap-1.5 ${
+                                    theme === 'hybrid'
+                                        ? 'bg-[#202c33]/50 border-[#354751] text-[#aebac1] hover:bg-[#354751] hover:text-[#e9edef]'
+                                        : 'bg-slate-50 dark:bg-dark-900 border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                                }`}
                             >
-                                Adicionar Item
+                                <Plus size={14} /> Novo Prazo
                             </button>
                         </div>
                     </div>
@@ -402,7 +584,9 @@ export const Calendario: React.FC = () => {
                         onSave={handleSaveDeadline}
                         initialDate={selectedDateStr}
                         initialData={editingDeadline}
+                        holidays={holidays}
                         onDelete={deleteDeadline}
+                        currentUser={currentUser}
                         teamMembers={teamMembers}
                     />
                 )}
