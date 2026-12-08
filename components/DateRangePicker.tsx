@@ -8,17 +8,19 @@ interface DateRangePickerProps {
     onChange: (start: string, end: string) => void;
     label?: string;
     disabled?: boolean;
+    compact?: boolean;
+    alignRight?: boolean;
 }
 
 const MONTHS_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
     'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DAYS_PT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
-function formatDisplay(start: string, end: string): string {
+function formatDisplay(start: string, end: string, compact = false): string {
     if (!start) return '';
     const fmt = (d: string) => {
         const [y, m, day] = d.split('-');
-        return `${day}/${m}/${y}`;
+        return compact ? `${day}/${m}/${y.slice(2)}` : `${day}/${m}/${y}`;
     };
     if (start && end && start !== end) return `${fmt(start)} – ${fmt(end)}`;
     if (start) return fmt(start);
@@ -26,7 +28,7 @@ function formatDisplay(start: string, end: string): string {
 }
 
 function toYMD(date: Date): string {
-    return date.toISOString().split('T')[0];
+    return date.toLocaleDateString('en-CA');
 }
 
 function startOfMonth(year: number, month: number): Date {
@@ -38,7 +40,7 @@ function getDaysInMonth(year: number, month: number): number {
 }
 
 export const DateRangePicker: React.FC<DateRangePickerProps> = ({
-    startDate, endDate, onChange, disabled
+    startDate, endDate, onChange, disabled, compact = false, alignRight = false
 }) => {
     const { theme } = useStore();
     const isHybrid = theme === 'hybrid';
@@ -152,8 +154,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
         ? 'bg-[#2a3942] border-[#354751] text-[#e9edef] shadow-black/40' 
         : 'bg-white border-slate-200 text-slate-800';
     const inputBg = isHybrid
-        ? 'bg-transparent text-[#e9edef]'
-        : 'bg-slate-50 dark:bg-dark-800 text-slate-700 dark:text-slate-100 placeholder:text-slate-400';
+        ? (compact ? 'bg-[#2a3942] text-[#e9edef]' : 'bg-transparent text-[#e9edef]')
+        : (compact ? 'bg-white dark:bg-dark-800 text-slate-700 dark:text-slate-100 placeholder:text-slate-400' : 'bg-slate-50 dark:bg-dark-800 text-slate-700 dark:text-slate-100 placeholder:text-slate-400');
     const headerText = isHybrid ? 'text-[#aebac1]' : 'text-slate-600';
     const dayHover = isHybrid ? 'hover:bg-[#354751]' : 'hover:bg-primary-50';
     const todayRing = isHybrid ? 'ring-1 ring-[#00a884]' : 'ring-1 ring-primary-500';
@@ -166,7 +168,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
         <div className="relative" ref={containerRef}>
             {/* Input Field */}
             <div
-                className={`relative flex items-center gap-2 px-3 rounded-xl border cursor-pointer transition-all group h-[46px]
+                className={`relative flex items-center gap-2 cursor-pointer transition-all group border
+                    ${compact ? 'px-2.5 rounded-lg h-9' : 'px-3 rounded-xl h-[46px]'}
                     ${inputBg}
                     ${open
                         ? (isHybrid ? 'border-[#00a884] ring-2 ring-[#00a884]/20' : 'border-primary-500 ring-2 ring-primary-500/20')
@@ -177,20 +180,20 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
                 onClick={openCalendar}
             >
                 <CalendarDays
-                    size={16}
+                    size={compact ? 15 : 16}
                     className={isHybrid
-                        ? (open ? 'text-[#00a884]' : 'text-[#8696a0]')
-                        : (open ? 'text-primary-500' : 'text-slate-400')}
+                        ? (open ? 'text-[#00a884] shrink-0' : 'text-[#8696a0] shrink-0')
+                        : (open ? 'text-primary-500 shrink-0' : 'text-slate-400 shrink-0')}
                 />
                 <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-medium leading-none ${startDate ? (isHybrid ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white') : (isHybrid ? 'text-[#8696a0]' : 'text-slate-400')}`}>
-                        {startDate ? formatDisplay(startDate, endDate) : 'Selecionar período...'}
+                    <p className={`${compact ? 'text-xs' : 'text-sm'} font-medium leading-none truncate ${startDate ? (isHybrid ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white') : (isHybrid ? 'text-[#8696a0]' : 'text-slate-400')}`}>
+                        {startDate ? formatDisplay(startDate, endDate, compact) : (compact ? 'Período...' : 'Selecionar período...')}
                     </p>
                 </div>
                 {(startDate || endDate) && (
                     <button
                         onClick={e => { e.stopPropagation(); onChange('', ''); }}
-                        className={`p-1 rounded-md transition-colors ${isHybrid ? 'text-[#8696a0] hover:text-[#e9edef] hover:bg-[#354751]' : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100'}`}
+                        className={`p-0.5 rounded-md transition-colors shrink-0 ${isHybrid ? 'text-[#8696a0] hover:text-[#e9edef] hover:bg-[#354751]' : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100'}`}
                     >
                         <X size={12} />
                     </button>
@@ -199,7 +202,7 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
 
             {/* Calendar Popover */}
             {open && (
-                <div className={`absolute top-full left-0 mt-2 z-[200] w-[300px] rounded-2xl border shadow-2xl overflow-hidden animate-scale-in ${bg}`}>
+                <div className={`absolute top-full ${alignRight ? 'right-0' : 'left-0'} mt-2 z-[200] w-[300px] rounded-2xl border shadow-2xl overflow-hidden animate-scale-in ${bg}`}>
 
                     {/* Month Navigation */}
                     <div className={`flex items-center justify-between px-4 pt-4 pb-2 ${isHybrid ? 'border-[#354751]' : 'border-slate-100'}`}>

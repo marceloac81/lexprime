@@ -1,8 +1,10 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../context/Store';
-import { Clock, Check, X, Printer, CalendarIcon, Edit, ChevronLeft, ChevronRight, User as UserIcon, Users, Search, Plus, Trash2, Copy } from '../components/Icons';
-import { formatDate } from '../utils/dateUtils';
+import { Clock, Check, X, Printer, CalendarIcon, Edit, ChevronLeft, ChevronRight, User as UserIcon, Users, Search, Plus, Trash2, Copy, Scale, Briefcase } from '../components/Icons';
+import { CalendarClock } from 'lucide-react';
+import { formatDate, calculateDeadline } from '../utils/dateUtils';
 import { normalizeText, getInitials } from '../utils/textUtils';
 import { getAvatarColorStyles } from '../utils/styleUtils';
 import { Deadline } from '../types';
@@ -66,27 +68,38 @@ export const Deadlines: React.FC = () => {
     }, []);
 
     const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const getFutureDate = (days: number) => {
-        const d = new Date();
-        d.setDate(d.getDate() + days);
-        return d.toISOString().split('T')[0];
+    const todayStr = today.toLocaleDateString('en-CA');
+    const getOffsetDate = (offsetDays: number) => {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offsetDays);
+        return d.toLocaleDateString('en-CA');
     };
-
+    const tomorrowStr = getOffsetDate(1);
+    const daysUntilSunday = today.getDay() === 0 ? 0 : 7 - today.getDay();
+    const endOfWeekStr = getOffsetDate(daysUntilSunday);
+    const next7Str = getOffsetDate(7);
+    const next15Str = getOffsetDate(15);
+    const next30Str = getOffsetDate(30);
+    const past30Str = getOffsetDate(-30);
 
     // Filters State
     const [filterStartDate, setFilterStartDate] = useState('');
     const [filterEndDate, setFilterEndDate] = useState('');
     const [filterResponsible, setFilterResponsible] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [tacticalFilter, setTacticalFilter] = useState<'default' | 'pending' | 'overdue' | 'today' | 'next7' | 'hearings' | 'done'>('default');
+    const [onlyMine, setOnlyMine] = useState(false);
 
     // Dropdown States
     const [showResponsibleDropdown, setShowResponsibleDropdown] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
     const responsibleFilterRef = useRef<HTMLDivElement>(null);
-    const [printRange, setPrintRange] = useState({ start: todayStr, end: getFutureDate(30) });
+    const [printRange, setPrintRange] = useState({ start: todayStr, end: getOffsetDate(30) });
 
     const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [rescheduleMenuId, setRescheduleMenuId] = useState<string | null>(null);
+    const [openStatusMenuId, setOpenStatusMenuId] = useState<string | null>(null);
+    const [rescheduleAnchor, setRescheduleAnchor] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
+    const [customRescheduleDate, setCustomRescheduleDate] = useState<string>('');
 
     const handleCopy = (e: React.MouseEvent, text: string, id: string) => {
         e.stopPropagation();
@@ -95,17 +108,101 @@ export const Deadlines: React.FC = () => {
         setTimeout(() => setCopiedId(null), 2000);
     };
 
-    // Click Outside to close Dropdowns
+    // Click Outside / Escape / Scroll to close Dropdowns & Reschedule Popover
     useEffect(() => {
+        const closeReschedule = () => {
+            setRescheduleMenuId(null);
+            setRescheduleAnchor(null);
+        };
         const handleClickOutside = (event: MouseEvent) => {
-            // Close Responsible Dropdown
-            if (showResponsibleDropdown && responsibleFilterRef.current && !responsibleFilterRef.current.contains(event.target as Node)) {
+            const target = event.target instanceof Element ? event.target : null;
+            if (showResponsibleDropdown && responsibleFilterRef.current && !responsibleFilterRef.current.contains(target)) {
                 setShowResponsibleDropdown(false);
+            }
+            if (rescheduleMenuId && !target?.closest('[data-reschedule-popover]')) {
+                closeReschedule();
+            }
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && rescheduleMenuId) {
+                closeReschedule();
+            }
+        };
+        const handleScroll = (event: Event) => {
+            if (!rescheduleMenuId || rescheduleMenuId.endsWith('-mobile')) return;
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('[data-reschedule-popover]')) return;
+            closeReschedule();
+        };
+        const handleResize = () => {
+            if (rescheduleMenuId && !rescheduleMenuId.endsWith('-mobile')) {
+                closeReschedule();
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [showResponsibleDropdown]);
+        document.addEventListener('keydown', handleKeyDown);
+        if (rescheduleMenuId && !rescheduleMenuId.endsWith('-mobile')) {
+            window.addEventListener('scroll', handleScroll, true);
+            window.addEventListener('resize', handleResize);
+        }
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('scroll', handleScroll, true);
+            window.removeEventListener('resize', handleResize);
+        };
+    }, [showResponsibleDropdown, rescheduleMenuId]);
+
+    const getRescheduleOptions = (d: Deadline) => {
+        const baseDateStr = d.dueDate < todayStr ? todayStr : d.dueDate;
+        const calcOption = (daysCount: number, mode: 'calendar' | 'business', label: string) => {
+            const res = calculateDeadline(baseDateStr, daysCount, mode, holidays);
+            const targetDate = res.date.toISOString().split('T')[0];
+            const [, mm, dd] = targetDate.split('-');
+            return {
+                label,
+                daysCount,
+                mode,
+                baseDateStr,
+                targetDate,
+                shortDate: `${dd}/${mm}`,
+            };
+        };
+        return {
+            baseDateStr,
+            followUp: [
+                calcOption(7, 'calendar', '+7 dias'),
+                calcOption(15, 'calendar', '+15 dias'),
+                calcOption(30, 'calendar', '+30 dias'),
+            ],
+            cpc: [
+                calcOption(1, 'business', '+1d útil'),
+                calcOption(5, 'business', '+5d úteis'),
+                calcOption(15, 'business', '+15d úteis'),
+            ],
+        };
+    };
+
+    const applyQuickReschedule = (
+        d: Deadline,
+        newDueDate: string,
+        startBase: string,
+        daysCount: number,
+        mode: 'calendar' | 'business'
+    ) => {
+        if (!newDueDate) return;
+        updateDeadline({
+            ...d,
+            dueDate: newDueDate,
+            startDate: startBase,
+            days: daysCount,
+            countType: mode,
+            status: 'Pending',
+            isDone: false,
+        });
+        setRescheduleMenuId(null);
+        setRescheduleAnchor(null);
+    };
 
     // Helper to get case details inside filter
     const getCaseDetails = (caseId?: string) => {
@@ -113,6 +210,40 @@ export const Deadlines: React.FC = () => {
     };
 
     const getStatus = (d: Deadline): Status => (d.status || (d.isDone ? 'Done' : 'Pending')) as Status;
+
+    const myTeamIds = new Set<string>();
+    if (currentUser?.id) myTeamIds.add(currentUser.id);
+    if (currentUser) {
+        const userEmail = currentUser.email?.trim().toLowerCase();
+        const userName = currentUser.name?.trim().toLowerCase();
+        for (const member of teamMembers) {
+            if (
+                member.id === currentUser.id ||
+                (userEmail && member.email?.trim().toLowerCase() === userEmail) ||
+                (userName && member.name?.trim().toLowerCase() === userName)
+            ) {
+                myTeamIds.add(member.id);
+            }
+        }
+    }
+
+    const myMemberObj = teamMembers.find(m => myTeamIds.has(m.id));
+    const myInitials = myMemberObj ? getInitials(myMemberObj.name, myMemberObj.initials) : getInitials(currentUser?.name || '', currentUser?.initials);
+
+    const isAssignedToMe = (d: Deadline) => {
+        if (d.assignedIds && d.assignedIds.length > 0) {
+            return d.assignedIds.some(id => myTeamIds.has(id));
+        }
+        return Boolean(d.assignedTo && myTeamIds.has(d.assignedTo));
+    };
+
+    const isHearingOrJudgment = (d: Deadline): boolean => {
+        if (d.type === 'Audiência') return true;
+        const norm = normalizeText(d.title || '');
+        return norm.includes('audiencia') || norm.includes('julgamento') || norm.includes('sessao') || norm.includes('sustentacao');
+    };
+
+    const selectedResponsibleMember = filterResponsible ? teamMembers.find(m => m.id === filterResponsible) : undefined;
 
 
 
@@ -140,33 +271,121 @@ export const Deadlines: React.FC = () => {
         }
     }, [pendingAction, setPendingAction, deadlines]);
 
+    const scopedDeadlines = deadlines.filter(d => {
+        if (onlyMine) return isAssignedToMe(d);
+        if (filterResponsible) {
+            const assignedIds = d.assignedIds || (d.assignedTo ? [d.assignedTo] : []);
+            if (!assignedIds.includes(filterResponsible)) return false;
+        }
+        return true;
+    });
+
+    const pendingTotalCount = scopedDeadlines.filter(d => getStatus(d) === 'Pending').length;
+    const overdueCount = scopedDeadlines.filter(d => getStatus(d) === 'Pending' && d.dueDate < todayStr).length;
+    const todayCount = scopedDeadlines.filter(d => getStatus(d) === 'Pending' && d.dueDate === todayStr).length;
+    const next7Count = scopedDeadlines.filter(d => getStatus(d) === 'Pending' && d.dueDate >= todayStr && d.dueDate <= next7Str).length;
+    const hearingsCount = scopedDeadlines.filter(d => getStatus(d) === 'Pending' && isHearingOrJudgment(d)).length;
+    const doneRecentCount = scopedDeadlines.filter(d => {
+        if (getStatus(d) !== 'Done') return false;
+        if (filterStartDate && filterEndDate) {
+            return d.dueDate >= filterStartDate && d.dueDate <= filterEndDate;
+        }
+        return d.dueDate >= past30Str;
+    }).length;
+    const minePendingCount = deadlines.filter(d => getStatus(d) === 'Pending' && isAssignedToMe(d)).length;
+
+    const handleSelectTacticalFilter = (next: typeof tacticalFilter) => {
+        const target = tacticalFilter === next && next !== 'default' ? 'default' : next;
+        setTacticalFilter(target);
+        if (target === 'overdue' || target === 'today' || target === 'next7') {
+            setFilterStartDate('');
+            setFilterEndDate('');
+        }
+    };
+
+    const handleDateRangeChange = (start: string, end: string) => {
+        setFilterStartDate(start);
+        setFilterEndDate(end);
+        if (start && (tacticalFilter === 'overdue' || tacticalFilter === 'today' || tacticalFilter === 'next7')) {
+            setTacticalFilter('default');
+        }
+    };
+
+    const handlePresetRange = (start: string, end: string) => {
+        if (filterStartDate === start && filterEndDate === end) {
+            setFilterStartDate('');
+            setFilterEndDate('');
+        } else {
+            setFilterStartDate(start);
+            setFilterEndDate(end);
+            if (tacticalFilter === 'overdue' || tacticalFilter === 'today' || tacticalFilter === 'next7') {
+                setTacticalFilter('default');
+            }
+        }
+    };
+
+    const hasAnyFilter = Boolean(
+        tacticalFilter !== 'default' ||
+        onlyMine ||
+        filterResponsible ||
+        searchTerm ||
+        filterStartDate ||
+        filterEndDate
+    );
+
+    const clearAllFilters = () => {
+        setTacticalFilter('default');
+        setOnlyMine(false);
+        setFilterResponsible('');
+        setSearchTerm('');
+        setFilterStartDate('');
+        setFilterEndDate('');
+    };
+
     const filteredDeadlines = deadlines.filter(d => {
         const status = getStatus(d);
         const relatedCase = getCaseDetails(d.caseId);
 
-        // Date filter and audit logic
-        if (filterStartDate && filterEndDate) {
-            // Filter by selected range
-            if (d.dueDate < filterStartDate || d.dueDate > filterEndDate) return false;
+        if (onlyMine && !isAssignedToMe(d)) return false;
 
-            // Audit view: if the range includes past dates, WE DO NOT HIDE completed/canceled.
-            const includesPastDates = filterStartDate < todayStr;
-            if (!includesPastDates) {
-                // Not an audit view of the past, so if it's a past deadline keep default rule
+        if (!onlyMine && filterResponsible) {
+            const assignedIds = d.assignedIds || (d.assignedTo ? [d.assignedTo] : []);
+            if (!assignedIds.includes(filterResponsible)) return false;
+        }
+
+        if (filterStartDate && filterEndDate) {
+            if (d.dueDate < filterStartDate || d.dueDate > filterEndDate) return false;
+        }
+
+        if (tacticalFilter === 'default') {
+            if (filterStartDate && filterEndDate) {
+                const includesPastDates = filterStartDate < todayStr;
+                if (!includesPastDates && d.dueDate < todayStr && status !== 'Pending') {
+                    return false;
+                }
+            } else {
                 if (d.dueDate < todayStr && status !== 'Pending') {
                     return false;
                 }
             }
-        } else {
-            // Default rule when no date filter
-            if (d.dueDate < todayStr && status !== 'Pending') {
+        } else if (tacticalFilter === 'pending') {
+            if (status !== 'Pending') return false;
+        } else if (tacticalFilter === 'overdue') {
+            if (status !== 'Pending' || d.dueDate >= todayStr) return false;
+        } else if (tacticalFilter === 'today') {
+            if (d.dueDate !== todayStr || status === 'Canceled') return false;
+        } else if (tacticalFilter === 'next7') {
+            if (status !== 'Pending' || d.dueDate < todayStr || d.dueDate > next7Str) return false;
+        } else if (tacticalFilter === 'hearings') {
+            if (!isHearingOrJudgment(d) || status === 'Canceled') return false;
+            if (!(filterStartDate && filterEndDate) && d.dueDate < todayStr && status !== 'Pending') {
                 return false;
             }
-        }
-
-        if (filterResponsible) {
-            const assignedIds = d.assignedIds || (d.assignedTo ? [d.assignedTo] : []);
-            if (!assignedIds.includes(filterResponsible)) return false;
+        } else if (tacticalFilter === 'done') {
+            if (status !== 'Done') return false;
+            if (!(filterStartDate && filterEndDate) && d.dueDate < past30Str) {
+                return false;
+            }
         }
 
         if (searchTerm) {
@@ -178,6 +397,7 @@ export const Deadlines: React.FC = () => {
                 normalizeText(d.city || '').includes(normalizedTerm) ||
                 normalizeText(d.caseTitle || '').includes(normalizedTerm) ||
                 normalizeText(relatedCase?.number || '').includes(normalizedTerm) ||
+                normalizeText(relatedCase?.folderNumber || '').includes(normalizedTerm) ||
                 normalizeText(relatedCase?.clientName || '').includes(normalizedTerm) ||
                 normalizeText(relatedCase?.court || '').includes(normalizedTerm) ||
                 normalizeText(relatedCase?.city || '').includes(normalizedTerm) ||
@@ -405,107 +625,134 @@ export const Deadlines: React.FC = () => {
 
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
-            {/* Header - Sticky */}
-            <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+            {/* Header - Sticky Compact Command Header */}
+            <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-2.5 md:pt-3 pb-2.5 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    {/* Title & Badge */}
-                    <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-3 shrink-0">
-                            <h1 className={`text-2xl md:text-3xl font-bold tracking-tight ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>Prazos</h1>
+                {/* Row 1: Title + Standardized h-9 Controls */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                        <h1 className={`text-xl md:text-2xl font-bold tracking-tight leading-none ${theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`}>Prazos</h1>
 
-                            {/* Animated Pending Badge */}
-                            {deadlines.filter(d => getStatus(d) === 'Pending').length > 0 && (
-                                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/50 dark:border-amber-800/30 backdrop-blur-md shadow-sm animate-badge-entrance origin-left group">
-                                    <div className="relative flex h-2 w-2">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-                                    </div>
-                                    <Clock size={14} className="text-amber-600 dark:text-amber-400" />
-                                    <span className="text-xs font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
-                                        <AnimatedCounter target={deadlines.filter(d => getStatus(d) === 'Pending').length} /> Prazos Pendentes
-                                    </span>
+                        {pendingTotalCount > 0 && (
+                            <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border shadow-sm animate-badge-entrance ${
+                                theme === 'hybrid'
+                                    ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                    : 'bg-amber-50/90 border-amber-200/70 text-amber-700'
+                            }`}>
+                                <div className="relative flex h-1.5 w-1.5">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500"></span>
                                 </div>
-                            )}
-                        </div>
-                        <p className={`text-sm mt-1 ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500 dark:text-slate-400'}`}>Gerencie e acompanhe todos os seus prazos processuais.</p>
+                                <Clock size={12} className={theme === 'hybrid' ? 'text-amber-300' : 'text-amber-600'} />
+                                <span className="text-[11px] font-bold whitespace-nowrap tabular-nums">
+                                    <AnimatedCounter target={pendingTotalCount} /> Pendentes
+                                </span>
+                            </div>
+                        )}
+
+                        {hasAnyFilter && (
+                            <span className={`text-[11px] font-semibold tabular-nums ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-500'}`}>
+                                • Exibindo {filteredDeadlines.length}
+                            </span>
+                        )}
                     </div>
 
-                    {/* Consolidated Filters and Search */}
-                    <div className="flex flex-1 flex-col md:flex-row gap-3">
-                        {/* Search bar - Standardized to match Clients.tsx */}
-                        <div className={`${theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#e9edef]' : 'bg-white dark:bg-dark-900 border-slate-200 dark:border-slate-700'} relative flex-1 group rounded-lg border flex items-center transition-all`}>
-                            <Search className={`${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'} ml-3 shrink-0`} size={18} />
+                    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                        {/* Compact Search h-9 */}
+                        <div className={`relative h-9 w-full sm:w-[215px] xl:w-[260px] rounded-lg border flex items-center px-2.5 gap-1.5 transition-colors ${
+                            theme === 'hybrid'
+                                ? 'bg-[#2a3942] border-[#354751] text-[#e9edef] focus-within:border-[#00a884]'
+                                : 'bg-white dark:bg-dark-900 border-slate-200 dark:border-slate-700 focus-within:border-blue-500'
+                        }`}>
+                            <Search className={`${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'} shrink-0`} size={15} />
                             <input
                                 type="text"
-                                placeholder="Pesquisar prazos, processos ou clientes..."
-                                className={`w-full pl-2 pr-10 py-2 bg-transparent outline-none text-sm transition-all ${theme === 'hybrid' ? 'text-[#e9edef] placeholder:text-[#aebac1]/50' : 'text-slate-700 dark:text-slate-200'}`}
+                                placeholder="Pesquisar prazos, CNJ, pasta, cliente..."
+                                className={`flex-1 min-w-0 bg-transparent outline-none text-xs ${theme === 'hybrid' ? 'text-[#e9edef] placeholder:text-[#aebac1]/50' : 'text-slate-700 dark:text-slate-200 placeholder:text-slate-400'}`}
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
                             />
                             {searchTerm && (
-                                <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500">
-                                    <X size={14} />
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchTerm('')}
+                                    className="text-slate-400 hover:text-rose-500 shrink-0"
+                                    title="Limpar pesquisa"
+                                >
+                                    <X size={13} />
                                 </button>
                             )}
                         </div>
 
-                        {/* Date Filter Component */}
-                        <div className="relative shrink-0 w-full md:w-[260px]">
+                        {/* Compact DateRangePicker h-9 */}
+                        <div className="relative shrink-0 w-full sm:w-[175px] xl:w-[195px]">
                             <DateRangePicker
+                                compact
+                                alignRight
                                 startDate={filterStartDate}
                                 endDate={filterEndDate}
-                                onChange={(start, end) => { setFilterStartDate(start); setFilterEndDate(end); }}
+                                onChange={handleDateRangeChange}
                             />
                         </div>
-                    </div>
 
-                    {/* Action Buttons */}
-                    <div className="flex gap-2 shrink-0">
-                        {/* Responsible Filter */}
-                        <div className="relative" ref={responsibleFilterRef}>
+                        {/* Responsible Filter h-9 */}
+                        <div className="relative shrink-0" ref={responsibleFilterRef}>
                             <button
+                                type="button"
                                 onClick={() => setShowResponsibleDropdown(!showResponsibleDropdown)}
-                                className={`p-2 rounded-lg border transition-all shadow-sm active:scale-95 no-print flex items-center justify-center h-full ${theme === 'hybrid'
-                                    ? 'bg-[#2a3942] border-[#354751] text-[#e9edef] hover:bg-[#354751]'
-                                    : filterResponsible
-                                        ? 'bg-primary-50 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800 text-primary-600 font-bold'
-                                        : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-dark-700'
-                                    }`}
+                                className={`h-9 px-2.5 rounded-lg border transition-all shadow-sm active:scale-95 no-print flex items-center justify-center gap-1.5 text-xs font-bold ${
+                                    theme === 'hybrid'
+                                        ? (filterResponsible ? 'bg-[#00a884]/20 border-[#00a884]/50 text-[#00a884]' : 'bg-[#2a3942] border-[#354751] text-[#e9edef] hover:bg-[#354751]')
+                                        : (filterResponsible ? 'bg-primary-50 border-primary-200 text-primary-700' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50')
+                                }`}
                                 title="Filtrar por Responsável"
                             >
-                                <Users size={20} />
-                                {filterResponsible && (
-                                    <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 ${theme === 'hybrid' ? 'bg-[#00a884] border-[#202c33]' : 'bg-primary-500 border-white dark:border-dark-950'}`}></div>
+                                <Users size={16} />
+                                {selectedResponsibleMember && (
+                                    <span>{getInitials(selectedResponsibleMember.name, selectedResponsibleMember.initials)}</span>
                                 )}
                             </button>
 
                             {showResponsibleDropdown && (
-                                <div className="absolute top-full right-0 mt-2 w-56 bg-white dark:bg-dark-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 z-50 overflow-hidden animate-fade-in no-print">
-                                    <div className="p-2 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-dark-900/50">
+                                <div className={`absolute top-full right-0 mt-2 w-56 rounded-xl shadow-xl border z-50 overflow-hidden animate-fade-in no-print ${
+                                    theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700'
+                                }`}>
+                                    <div className={`p-2 border-b ${theme === 'hybrid' ? 'border-[#354751] bg-[#202c33]' : 'border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-dark-900/50'}`}>
                                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2">Responsáveis</span>
                                     </div>
                                     <div className="max-h-64 overflow-y-auto pt-1 pb-1 custom-scrollbar">
                                         <button
-                                            onClick={() => { setFilterResponsible(''); setShowResponsibleDropdown(false); }}
-                                            className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors ${!filterResponsible ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 font-bold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-dark-700'}`}
+                                            type="button"
+                                            onClick={() => { setFilterResponsible(''); setOnlyMine(false); setShowResponsibleDropdown(false); }}
+                                            className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors ${
+                                                !filterResponsible && !onlyMine
+                                                    ? (theme === 'hybrid' ? 'bg-[#00a884]/20 text-[#00a884] font-bold' : 'bg-primary-50 text-primary-600 font-bold')
+                                                    : (theme === 'hybrid' ? 'text-[#e9edef] hover:bg-[#354751]' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50')
+                                            }`}
                                         >
-                                            <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-dark-900 flex items-center justify-center border border-slate-200 dark:border-slate-700">
+                                            <div className={`w-6 h-6 rounded-full flex items-center justify-center border ${
+                                                theme === 'hybrid' ? 'bg-[#202c33] border-[#354751]' : 'bg-slate-100 border-slate-200'
+                                            }`}>
                                                 <Users size={12} />
                                             </div>
                                             Todos
                                         </button>
                                         {teamMembers.map(member => (
                                             <button
+                                                type="button"
                                                 key={member.id}
-                                                onClick={() => { setFilterResponsible(member.id); setShowResponsibleDropdown(false); }}
-                                                className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors ${filterResponsible === member.id ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-600 font-bold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-dark-700'}`}
+                                                onClick={() => { setFilterResponsible(member.id); setOnlyMine(false); setShowResponsibleDropdown(false); }}
+                                                className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors ${
+                                                    filterResponsible === member.id && !onlyMine
+                                                        ? (theme === 'hybrid' ? 'bg-[#00a884]/20 text-[#00a884] font-bold' : 'bg-primary-50 text-primary-600 font-bold')
+                                                        : (theme === 'hybrid' ? 'text-[#e9edef] hover:bg-[#354751]' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50')
+                                                }`}
                                             >
-                                                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border overflow-hidden ${getAvatarColorStyles(member.avatarColor || 'blue')}`}>
+                                                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border overflow-hidden shrink-0 ${getAvatarColorStyles(member.avatarColor || 'blue')}`}>
                                                     {member.photo ? (
-                                                        <img src={member.photo} className="w-full h-full object-cover" />
+                                                        <img src={member.photo} className="w-full h-full object-cover" alt={member.name} />
                                                     ) : (
                                                         getInitials(member.name, member.initials)
                                                     )}
@@ -518,30 +765,240 @@ export const Deadlines: React.FC = () => {
                             )}
                         </div>
 
+                        {/* Print h-9 */}
                         <button
+                            type="button"
                             onClick={() => setShowPrintModal(true)}
-                            className={`p-2 rounded-lg flex items-center justify-center transition-all border shadow-sm active:scale-95 no-print ${theme === 'hybrid'
-                                ? 'bg-[#202c33] hover:bg-[#2a3942] text-[#e9edef] border-[#202c33]'
-                                : 'bg-white dark:bg-dark-800 hover:bg-slate-50 dark:hover:bg-dark-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                            className={`h-9 w-9 rounded-lg flex items-center justify-center transition-all border shadow-sm active:scale-95 no-print shrink-0 ${theme === 'hybrid'
+                                ? 'bg-[#2a3942] hover:bg-[#354751] text-[#e9edef] border-[#354751]'
+                                : 'bg-white dark:bg-dark-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                                 }`}
                             title="Imprimir Prazos"
                         >
-                            <Printer size={20} />
+                            <Printer size={16} />
                         </button>
+
+                        {/* New Deadline h-9 */}
                         <button
+                            type="button"
                             onClick={() => setShowCalculator(true)}
-                            className={`px-5 py-2 rounded-lg flex items-center justify-center gap-2 font-medium transition-all shadow-lg transform active:scale-95 no-print ${theme === 'hybrid'
+                            className={`h-9 px-3.5 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-all shadow-md active:scale-95 no-print whitespace-nowrap shrink-0 ${theme === 'hybrid'
                                 ? 'bg-[#00a884] hover:bg-[#008f6f] text-white shadow-[#00a884]/20'
                                 : 'bg-primary-600 hover:bg-primary-700 text-white shadow-primary-500/20'
                                 }`}
                         >
-                            <Plus size={20} /> Novo Prazo
+                            <Plus size={16} /> Novo Prazo
                         </button>
+                    </div>
+                </div>
+
+                {/* Row 2: Tactical 1-Click Chips + Period Shortcuts */}
+                <div className={`mt-2 pt-2 border-t flex flex-wrap items-center justify-between gap-1.5 ${
+                    theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-200/80 dark:border-slate-800'
+                }`}>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {/* Todos */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('default')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border ${
+                                tacticalFilter === 'default'
+                                    ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-slate-900 border-slate-900 text-white')
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100')
+                            }`}
+                        >
+                            Todos
+                        </button>
+
+                        {/* Só Pendentes */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('pending')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                tacticalFilter === 'pending'
+                                    ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-blue-600 border-blue-600 text-white')
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100')
+                            }`}
+                        >
+                            <span>Só Pendentes</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                tacticalFilter === 'pending'
+                                    ? 'bg-white/20 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
+                            }`}>{pendingTotalCount}</span>
+                        </button>
+
+                        {/* Atrasados */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('overdue')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                tacticalFilter === 'overdue'
+                                    ? 'bg-rose-600 border-rose-600 text-white'
+                                    : overdueCount > 0
+                                        ? (theme === 'hybrid' ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100')
+                                        : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#8696a0]' : 'bg-white border-slate-200 text-slate-400 hover:bg-slate-50')
+                            }`}
+                        >
+                            <span className={`w-1.5 h-1.5 rounded-full ${tacticalFilter === 'overdue' ? 'bg-white' : 'bg-rose-500'}`} />
+                            <span>Atrasados</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                tacticalFilter === 'overdue'
+                                    ? 'bg-white/20 text-white'
+                                    : overdueCount > 0
+                                        ? (theme === 'hybrid' ? 'bg-rose-500/25 text-rose-200' : 'bg-rose-100 text-rose-800')
+                                        : (theme === 'hybrid' ? 'bg-[#202c33] text-[#8696a0]' : 'bg-slate-100 text-slate-500')
+                            }`}>{overdueCount}</span>
+                        </button>
+
+                        {/* Hoje */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('today')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                tacticalFilter === 'today'
+                                    ? 'bg-amber-500 border-amber-500 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-amber-50')
+                            }`}
+                        >
+                            <span className={`w-1.5 h-1.5 rounded-full ${tacticalFilter === 'today' ? 'bg-white' : 'bg-amber-500'}`} />
+                            <span>Hoje</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                tacticalFilter === 'today'
+                                    ? 'bg-white/20 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
+                            }`}>{todayCount}</span>
+                        </button>
+
+                        {/* Próx. 7 dias */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('next7')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                tacticalFilter === 'next7'
+                                    ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-blue-600 border-blue-600 text-white')
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-blue-50')
+                            }`}
+                        >
+                            <span className={`w-1.5 h-1.5 rounded-full ${tacticalFilter === 'next7' ? 'bg-white' : 'bg-blue-500'}`} />
+                            <span>Próx. 7 dias</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                tacticalFilter === 'next7'
+                                    ? 'bg-white/20 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
+                            }`}>{next7Count}</span>
+                        </button>
+
+                        {/* Audiências / Julgamentos */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('hearings')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                tacticalFilter === 'hearings'
+                                    ? 'bg-purple-600 border-purple-600 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-purple-50')
+                            }`}
+                        >
+                            <Scale size={12} className={tacticalFilter === 'hearings' ? 'text-white' : 'text-purple-500'} />
+                            <span>Audiências</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                tacticalFilter === 'hearings'
+                                    ? 'bg-white/20 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
+                            }`}>{hearingsCount}</span>
+                        </button>
+
+                        {/* Concluídos */}
+                        <button
+                            type="button"
+                            onClick={() => handleSelectTacticalFilter('done')}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                tacticalFilter === 'done'
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-emerald-50')
+                            }`}
+                            title="Concluídos nos últimos 30 dias (ou dentro do período selecionado)"
+                        >
+                            <Check size={12} className={tacticalFilter === 'done' ? 'text-white' : 'text-emerald-500'} />
+                            <span>Concluídos</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                tacticalFilter === 'done'
+                                    ? 'bg-white/20 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
+                            }`}>{doneRecentCount}</span>
+                        </button>
+
+                        <div className={`hidden sm:block h-4 w-px mx-0.5 ${theme === 'hybrid' ? 'bg-[#354751]' : 'bg-slate-200'}`} />
+
+                        {/* Meus Toggle */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const next = !onlyMine;
+                                setOnlyMine(next);
+                                if (next) setFilterResponsible('');
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                                onlyMine
+                                    ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-indigo-600 border-indigo-600 text-white')
+                                    : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50')
+                            }`}
+                            title="Filtrar prazos atribuídos a mim"
+                        >
+                            <UserIcon size={12} />
+                            <span>Meus{myInitials ? ` (${myInitials})` : ''}</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                onlyMine
+                                    ? 'bg-white/20 text-white'
+                                    : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
+                            }`}>{minePendingCount}</span>
+                        </button>
+                    </div>
+
+                    {/* Right Side: Period Quick Presets + Clear */}
+                    <div className="flex flex-wrap items-center gap-1">
+                        {[
+                            { label: 'Amanhã', start: tomorrowStr, end: tomorrowStr },
+                            { label: 'Semana', start: todayStr, end: endOfWeekStr },
+                            { label: '15d', start: todayStr, end: next15Str },
+                            { label: '30d', start: todayStr, end: next30Str },
+                        ].map(preset => {
+                            const isActive = filterStartDate === preset.start && filterEndDate === preset.end;
+                            return (
+                                <button
+                                    key={preset.label}
+                                    type="button"
+                                    onClick={() => handlePresetRange(preset.start, preset.end)}
+                                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors border ${
+                                        isActive
+                                            ? (theme === 'hybrid' ? 'bg-[#00a884]/20 border-[#00a884]/50 text-[#00a884]' : 'bg-blue-50 border-blue-200 text-blue-700')
+                                            : (theme === 'hybrid' ? 'bg-[#2a3942]/70 border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100')
+                                    }`}
+                                >
+                                    {preset.label}
+                                </button>
+                            );
+                        })}
+
+                        {hasAnyFilter && (
+                            <button
+                                type="button"
+                                onClick={clearAllFilters}
+                                className={`ml-1 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                                    theme === 'hybrid'
+                                        ? 'text-rose-300 hover:bg-rose-500/15'
+                                        : 'text-rose-600 hover:bg-rose-50'
+                                }`}
+                                title="Limpar todos os filtros"
+                            >
+                                <X size={12} /> Limpar
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
 
-            <div className="px-4 md:px-8 pt-4">
+            <div className="px-4 md:px-8 pt-2.5">
                 <div className="hidden md:block bg-white dark:bg-dark-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative">
                     <table className="w-full text-left border-collapse">
                         <thead className="bg-slate-800 dark:bg-dark-950 text-white transition-all sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
@@ -628,7 +1085,7 @@ export const Deadlines: React.FC = () => {
                                                 <tr
                                                     key={d.id}
                                                     onDoubleClick={() => handleEditClick(d)}
-                                                    className={`relative transform ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''}`}
+                                                    className={`relative ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''}`}
                                                     style={!isDarkMode ? { backgroundColor: getDayColor(dateStr) } : {}}
                                                     title="Clique duplo para editar"
                                                 >
@@ -682,7 +1139,7 @@ export const Deadlines: React.FC = () => {
                                                     <td className={`py-1.5 px-4 text-sm font-medium leading-tight max-w-[200px] ${textStyle}`} title={displayCourt}>
                                                         {displayCourt}
                                                     </td>
-                                                    <td className={`py-1.5 px-4 text-sm font-medium truncate max-w-[150px] ${textStyle}`}>
+                                                    <td className={`py-1.5 px-4 text-sm font-medium max-w-[150px] truncate ${textStyle}`} title={displayCity}>
                                                         {displayCity}
                                                     </td>
                                                     <td className="py-1.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
@@ -733,12 +1190,224 @@ export const Deadlines: React.FC = () => {
                                                             }).filter(Boolean).join(', ')}
                                                         </div>
                                                     </td>
-                                                    <td className="py-1.5 px-4 text-center status-col" onClick={(e) => e.stopPropagation()}>
-                                                        <StatusDropdown
-                                                                id={d.id}
-                                                                currentStatus={status}
-                                                                onUpdate={(id, s) => updateDeadlineStatus(id, s)}
-                                                            />
+                                                    <td
+                                                        className="py-1.5 px-2 text-center status-col relative group/status"
+                                                        title=""
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        onDoubleClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        {(() => {
+                                                            const isStatusActionsPinned = rescheduleMenuId === d.id || openStatusMenuId === d.id;
+                                                            return (
+                                                                <>
+                                                                    <div className={`transition-opacity duration-150 ${
+                                                                        isStatusActionsPinned
+                                                                            ? 'opacity-0 pointer-events-none'
+                                                                            : 'group-hover/status:opacity-0 group-hover/status:pointer-events-none'
+                                                                    }`}>
+                                                                        <StatusDropdown
+                                                                            id={d.id}
+                                                                            currentStatus={status}
+                                                                            onUpdate={(id, s) => updateDeadlineStatus(id, s)}
+                                                                        />
+                                                                    </div>
+
+                                                                    {/* Quick Actions Bar on Hover over Status Cell */}
+                                                                    <div
+                                                                        data-reschedule-popover
+                                                                        className={`no-print absolute inset-0 flex items-center justify-center transition-opacity duration-150 ${
+                                                                            isStatusActionsPinned
+                                                                                ? 'opacity-100 pointer-events-auto z-30'
+                                                                                : 'opacity-0 pointer-events-none group-hover/status:opacity-100 group-hover/status:pointer-events-auto z-20'
+                                                                        }`}
+                                                                    >
+                                                                        <div className={`inline-flex items-center gap-0.5 px-1 py-1 rounded-lg border shadow-sm ${
+                                                                            theme === 'hybrid'
+                                                                                ? 'bg-[#202c33] border-[#354751] text-[#e9edef]'
+                                                                                : 'bg-white border-slate-200 text-slate-700'
+                                                                        }`}>
+                                                                            <StatusDropdown
+                                                                                id={d.id}
+                                                                                currentStatus={status}
+                                                                                onUpdate={(id, s) => updateDeadlineStatus(id, s)}
+                                                                                compact
+                                                                                onOpenChange={(open) => setOpenStatusMenuId(prev => (open ? d.id : prev === d.id ? null : prev))}
+                                                                            />
+
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={(e) => {
+                                                                                    const nextId = rescheduleMenuId === d.id ? null : d.id;
+                                                                                    if (!nextId) {
+                                                                                        setRescheduleMenuId(null);
+                                                                                        setRescheduleAnchor(null);
+                                                                                        return;
+                                                                                    }
+                                                                                    const rect = e.currentTarget.getBoundingClientRect();
+                                                                                    const popoverWidth = 256;
+                                                                                    const estimatedHeight = 265;
+                                                                                    const openUpward = window.innerHeight - rect.bottom < estimatedHeight && rect.top > estimatedHeight;
+                                                                                    const left = Math.min(
+                                                                                        window.innerWidth - popoverWidth - 12,
+                                                                                        Math.max(12, Math.round(rect.right - popoverWidth))
+                                                                                    );
+                                                                                    setRescheduleAnchor(
+                                                                                        openUpward
+                                                                                            ? { bottom: window.innerHeight - rect.top + 6, left }
+                                                                                            : { top: rect.bottom + 6, left }
+                                                                                    );
+                                                                                    setRescheduleMenuId(nextId);
+                                                                                    setCustomRescheduleDate(d.dueDate < todayStr ? todayStr : d.dueDate);
+                                                                                }}
+                                                                                title="Reagendar em 1 clique"
+                                                                                className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                                                                                    rescheduleMenuId === d.id
+                                                                                        ? (theme === 'hybrid' ? 'bg-[#00a884] text-white' : 'bg-blue-600 text-white')
+                                                                                        : (theme === 'hybrid' ? 'text-amber-300 hover:bg-[#354751]' : 'text-blue-600 hover:bg-blue-50')
+                                                                                }`}
+                                                                            >
+                                                                                <CalendarClock size={14} />
+                                                                            </button>
+
+                                                                            {d.caseId && relatedCase && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => setPendingAction(`editCase:${d.caseId}`)}
+                                                                                    title={`Abrir processo ${relatedCase.number}`}
+                                                                                    className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                                                                                        theme === 'hybrid'
+                                                                                            ? 'text-[#aebac1] hover:bg-[#354751] hover:text-white'
+                                                                                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                                                                                    }`}
+                                                                                >
+                                                                                    <Briefcase size={14} />
+                                                                                </button>
+                                                                            )}
+
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handleEditClick(d)}
+                                                                                title="Editar prazo"
+                                                                                className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                                                                                    theme === 'hybrid'
+                                                                                        ? 'text-[#aebac1] hover:bg-[#354751] hover:text-white'
+                                                                                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                                                                                }`}
+                                                                            >
+                                                                                <Edit size={14} />
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {rescheduleMenuId === d.id && rescheduleAnchor && createPortal(
+                                                                        (() => {
+                                                                            const opts = getRescheduleOptions(d);
+                                                                            return (
+                                                                                <div
+                                                                                    data-reschedule-popover
+                                                                                    onClick={e => e.stopPropagation()}
+                                                                                    onDoubleClick={e => e.stopPropagation()}
+                                                                                    style={{
+                                                                                        position: 'fixed',
+                                                                                        top: rescheduleAnchor.top,
+                                                                                        bottom: rescheduleAnchor.bottom,
+                                                                                        left: rescheduleAnchor.left,
+                                                                                        zIndex: 9999,
+                                                                                    }}
+                                                                                    className={`no-print w-64 p-3 rounded-xl border shadow-2xl animate-scale-in text-left ${
+                                                                                        theme === 'hybrid'
+                                                                                            ? 'bg-[#2a3942] border-[#354751] text-[#e9edef]'
+                                                                                            : 'bg-white border-slate-200 text-slate-800'
+                                                                                    }`}
+                                                                                >
+                                                                                    <div className="flex items-center justify-between mb-2">
+                                                                                        <span className={`text-[10px] font-bold uppercase tracking-wider ${theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-400'}`}>
+                                                                                            Base: {formatDate(opts.baseDateStr)}
+                                                                                        </span>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => {
+                                                                                                setRescheduleMenuId(null);
+                                                                                                setRescheduleAnchor(null);
+                                                                                            }}
+                                                                                            className="text-slate-400 hover:text-slate-600 p-0.5"
+                                                                                        >
+                                                                                            <X size={12} />
+                                                                                        </button>
+                                                                                    </div>
+
+                                                                                    <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${theme === 'hybrid' ? 'text-[#00a884]' : 'text-blue-600'}`}>
+                                                                                        Acompanhamento (dia útil)
+                                                                                    </p>
+                                                                                    <div className="grid grid-cols-3 gap-1.5 mb-2.5">
+                                                                                        {opts.followUp.map(opt => (
+                                                                                            <button
+                                                                                                key={opt.label}
+                                                                                                type="button"
+                                                                                                onClick={() => applyQuickReschedule(d, opt.targetDate, opt.baseDateStr, opt.daysCount, opt.mode)}
+                                                                                                className={`py-1.5 px-1 rounded-lg border text-center transition-colors ${
+                                                                                                    theme === 'hybrid'
+                                                                                                        ? 'bg-[#202c33] border-[#354751] hover:border-[#00a884] hover:bg-[#354751]'
+                                                                                                        : 'bg-slate-50 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
+                                                                                                }`}
+                                                                                            >
+                                                                                                <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
+                                                                                                <div className={`text-[10px] font-mono mt-0.5 ${theme === 'hybrid' ? 'text-[#00a884]' : 'text-blue-600'}`}>{opt.shortDate}</div>
+                                                                                            </button>
+                                                                                        ))}
+                                                                                    </div>
+
+                                                                                    <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${theme === 'hybrid' ? 'text-amber-300' : 'text-amber-600'}`}>
+                                                                                        Contagem CPC (úteis)
+                                                                                    </p>
+                                                                                    <div className="grid grid-cols-3 gap-1.5 mb-2.5">
+                                                                                        {opts.cpc.map(opt => (
+                                                                                            <button
+                                                                                                key={opt.label}
+                                                                                                type="button"
+                                                                                                onClick={() => applyQuickReschedule(d, opt.targetDate, opt.baseDateStr, opt.daysCount, opt.mode)}
+                                                                                                className={`py-1.5 px-1 rounded-lg border text-center transition-colors ${
+                                                                                                    theme === 'hybrid'
+                                                                                                        ? 'bg-[#202c33] border-[#354751] hover:border-amber-400 hover:bg-[#354751]'
+                                                                                                        : 'bg-slate-50 border-slate-200 hover:bg-amber-50 hover:border-amber-300'
+                                                                                                }`}
+                                                                                            >
+                                                                                                <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
+                                                                                                <div className={`text-[10px] font-mono mt-0.5 ${theme === 'hybrid' ? 'text-amber-300' : 'text-amber-700'}`}>{opt.shortDate}</div>
+                                                                                            </button>
+                                                                                        ))}
+                                                                                    </div>
+
+                                                                                    <div className={`pt-2 border-t flex items-center gap-1.5 ${theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-100'}`}>
+                                                                                        <input
+                                                                                            type="date"
+                                                                                            value={customRescheduleDate}
+                                                                                            onChange={e => setCustomRescheduleDate(e.target.value)}
+                                                                                            className={`flex-1 min-w-0 px-2 py-1 rounded-md border text-xs outline-none ${
+                                                                                                theme === 'hybrid'
+                                                                                                    ? 'bg-[#202c33] border-[#354751] text-[#e9edef]'
+                                                                                                    : 'bg-slate-50 border-slate-200 text-slate-800'
+                                                                                            }`}
+                                                                                        />
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => applyQuickReschedule(d, customRescheduleDate, customRescheduleDate, 0, 'business')}
+                                                                                            disabled={!customRescheduleDate}
+                                                                                            className={`px-2.5 py-1 rounded-md text-xs font-bold text-white disabled:opacity-40 ${
+                                                                                                theme === 'hybrid' ? 'bg-[#00a884] hover:bg-[#008f6f]' : 'bg-blue-600 hover:bg-blue-700'
+                                                                                            }`}
+                                                                                        >
+                                                                                            OK
+                                                                                        </button>
+                                                                                    </div>
+                                                                                </div>
+                                                                            );
+                                                                        })(),
+                                                                        document.body
+                                                                    )}
+                                                                </>
+                                                            );
+                                                        })()}
                                                     </td>
                                                 </tr>
                                             )
@@ -860,48 +1529,139 @@ export const Deadlines: React.FC = () => {
                                                     <span className={`${textStyle}`}>{displayCourt} {displayCity && `• ${displayCity}`}</span>
                                                 </div>
 
-                                                {/* Assigned User - Mobile */}
-                                                <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800" onClick={(e) => e.stopPropagation()}>
-                                                    <span className="text-xs text-slate-500 font-medium whitespace-nowrap">Resps:</span>
-                                                    <div className="flex -space-x-1.5 items-center">
-                                                        {(d.assignedIds || (d.assignedTo ? [d.assignedTo] : [])).length > 0 ? (() => {
-                                                            const ids = d.assignedIds || (d.assignedTo ? [d.assignedTo] : []);
-                                                            const displayIds = ids.slice(0, 3);
-                                                            const remainingCount = ids.length - displayIds.length;
+                                                {/* Assigned User + Mobile Quick Actions */}
+                                                <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2" onClick={(e) => e.stopPropagation()} data-reschedule-popover>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="text-xs text-slate-500 font-medium whitespace-nowrap">Resps:</span>
+                                                            <div className="flex -space-x-1.5 items-center">
+                                                                {(d.assignedIds || (d.assignedTo ? [d.assignedTo] : [])).length > 0 ? (() => {
+                                                                    const ids = d.assignedIds || (d.assignedTo ? [d.assignedTo] : []);
+                                                                    const displayIds = ids.slice(0, 3);
+                                                                    const remainingCount = ids.length - displayIds.length;
 
-                                                            return (
-                                                                <>
-                                                                    {displayIds.map((id, index) => {
-                                                                        const member = teamMembers.find(t => t.id === id);
-                                                                        if (!member) return <div key={id} className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200"><UserIcon size={10} className="text-slate-300" /></div>;
-                                                                        return (
-                                                                            <div
-                                                                                key={id}
-                                                                                className={`w-5 h-5 rounded-full ${getAvatarColorStyles(member.avatarColor || 'blue')} border-opacity-30 text-primary-700 dark:text-primary-300 flex items-center justify-center text-[7px] font-bold ring-1 ring-primary-200 dark:ring-primary-800 ${isFinished ? 'opacity-50 grayscale' : ''} relative overflow-hidden z-[${10 - index}]`}
-                                                                                title={member.name}
-                                                                            >
-                                                                                {member.photo ? (
-                                                                                    <img src={member.photo} className="w-full h-full object-cover" alt={member.name} />
-                                                                                ) : (
-                                                                                    getInitials(member.name, member.initials)
-                                                                                )}
-                                                                            </div>
-                                                                        );
-                                                                    })}
-                                                                    {remainingCount > 0 && (
-                                                                        <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-dark-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-500 dark:text-slate-400 z-0">
-                                                                            +{remainingCount}
-                                                                        </div>
-                                                                    )}
-                                                                </>
-                                                            );
-                                                        })() : (
-                                                            <div className="flex items-center gap-1.5 opacity-50">
-                                                                <UserIcon size={14} className="text-slate-400" />
-                                                                <span className="text-[10px] text-slate-400 font-medium italic">Não Atribuído</span>
+                                                                    return (
+                                                                        <>
+                                                                            {displayIds.map((id, index) => {
+                                                                                const member = teamMembers.find(t => t.id === id);
+                                                                                if (!member) return <div key={id} className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200"><UserIcon size={10} className="text-slate-300" /></div>;
+                                                                                return (
+                                                                                    <div
+                                                                                        key={id}
+                                                                                        className={`w-5 h-5 rounded-full ${getAvatarColorStyles(member.avatarColor || 'blue')} border-opacity-30 text-primary-700 dark:text-primary-300 flex items-center justify-center text-[7px] font-bold ring-1 ring-primary-200 dark:ring-primary-800 ${isFinished ? 'opacity-50 grayscale' : ''} relative overflow-hidden z-[${10 - index}]`}
+                                                                                        title={member.name}
+                                                                                    >
+                                                                                        {member.photo ? (
+                                                                                            <img src={member.photo} className="w-full h-full object-cover" alt={member.name} />
+                                                                                        ) : (
+                                                                                            getInitials(member.name, member.initials)
+                                                                                        )}
+                                                                                    </div>
+                                                                                );
+                                                                            })}
+                                                                            {remainingCount > 0 && (
+                                                                                <div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-dark-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-500 dark:text-slate-400 z-0">
+                                                                                    +{remainingCount}
+                                                                                </div>
+                                                                            )}
+                                                                        </>
+                                                                    );
+                                                                })() : (
+                                                                    <div className="flex items-center gap-1.5 opacity-50">
+                                                                        <UserIcon size={14} className="text-slate-400" />
+                                                                        <span className="text-[10px] text-slate-400 font-medium italic">Não Atribuído</span>
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                        )}
+                                                        </div>
+
+                                                        <div className="flex items-center gap-1 shrink-0">
+                                                            {status === 'Pending' && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateDeadlineStatus(d.id, 'Done')}
+                                                                    title="Concluir"
+                                                                    className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                                                                >
+                                                                    <Check size={14} strokeWidth={2.5} />
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    const key = `${d.id}-mobile`;
+                                                                    const nextId = rescheduleMenuId === key ? null : key;
+                                                                    setRescheduleMenuId(nextId);
+                                                                    if (nextId) {
+                                                                        setCustomRescheduleDate(d.dueDate < todayStr ? todayStr : d.dueDate);
+                                                                    }
+                                                                }}
+                                                                title="Reagendar"
+                                                                className={`p-1.5 rounded-lg ${
+                                                                    rescheduleMenuId === `${d.id}-mobile`
+                                                                        ? 'bg-blue-600 text-white'
+                                                                        : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                                                                }`}
+                                                            >
+                                                                <CalendarClock size={14} />
+                                                            </button>
+                                                            {d.caseId && relatedCase && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setPendingAction(`editCase:${d.caseId}`)}
+                                                                    title="Abrir processo"
+                                                                    className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                                                >
+                                                                    <Briefcase size={14} />
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleEditClick(d)}
+                                                                title="Editar prazo"
+                                                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                                            >
+                                                                <Edit size={14} />
+                                                            </button>
+                                                        </div>
                                                     </div>
+
+                                                    {rescheduleMenuId === `${d.id}-mobile` && (() => {
+                                                        const opts = getRescheduleOptions(d);
+                                                        return (
+                                                            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 animate-fade-in">
+                                                                <div className="grid grid-cols-3 gap-1.5">
+                                                                    {[...opts.followUp, ...opts.cpc].map(opt => (
+                                                                        <button
+                                                                            key={opt.label}
+                                                                            type="button"
+                                                                            onClick={() => applyQuickReschedule(d, opt.targetDate, opt.baseDateStr, opt.daysCount, opt.mode)}
+                                                                            className="py-1.5 px-1 rounded-lg bg-white border border-slate-200 text-center"
+                                                                        >
+                                                                            <div className="text-[11px] font-bold text-slate-800">{opt.label}</div>
+                                                                            <div className="text-[10px] font-mono text-blue-600">{opt.shortDate}</div>
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <input
+                                                                        type="date"
+                                                                        value={customRescheduleDate}
+                                                                        onChange={e => setCustomRescheduleDate(e.target.value)}
+                                                                        className="flex-1 min-w-0 px-2 py-1 rounded-md border border-slate-200 bg-white text-xs text-slate-800"
+                                                                    />
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => applyQuickReschedule(d, customRescheduleDate, customRescheduleDate, 0, 'business')}
+                                                                        disabled={!customRescheduleDate}
+                                                                        className="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-600 text-white disabled:opacity-40"
+                                                                    >
+                                                                        OK
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </div>
                                         );

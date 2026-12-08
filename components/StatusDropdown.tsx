@@ -9,6 +9,8 @@ interface StatusDropdownProps {
     id: string;
     currentStatus: Status;
     onUpdate: (id: string, status: Status) => void;
+    compact?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
 }
 
 // 2. Hook de Mutação Simulado
@@ -29,47 +31,69 @@ const useUpdateStatus = (onUpdate: (id: string, status: Status) => void) => {
 };
 
 // 3. Componente StatusDropdown
-export const StatusDropdown: React.FC<StatusDropdownProps> = ({ id, currentStatus, onUpdate }) => {
+export const StatusDropdown: React.FC<StatusDropdownProps> = ({ id, currentStatus, onUpdate, compact = false, onOpenChange }) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [coords, setCoords] = useState({ top: 0, left: 0, width: 0 });
+    const [coords, setCoords] = useState<{ top?: number; bottom?: number; left: number }>({ top: 0, left: 0 });
     const { mutate, isPending } = useUpdateStatus(onUpdate);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
 
-    // Atualiza coordenadas ao abrir
+    const setOpenState = (next: boolean) => {
+        setIsOpen(next);
+        onOpenChange?.(next);
+    };
+
+    // Atualiza coordenadas ao abrir (fixed na viewport com flip automático)
     useLayoutEffect(() => {
         if (isOpen && dropdownRef.current) {
             const rect = dropdownRef.current.getBoundingClientRect();
-            setCoords({
-                top: rect.bottom + window.scrollY,
-                left: rect.left + rect.width / 2 + window.scrollX,
-                width: rect.width
-            });
+            const menuWidth = 160; // w-40
+            const estimatedHeight = 148;
+            const openUpward = window.innerHeight - rect.bottom < estimatedHeight && rect.top > estimatedHeight;
+            const left = Math.min(
+                window.innerWidth - menuWidth - 12,
+                Math.max(12, Math.round(rect.left + rect.width / 2 - menuWidth / 2))
+            );
+            setCoords(
+                openUpward
+                    ? { bottom: window.innerHeight - rect.top + 6, left }
+                    : { top: rect.bottom + 6, left }
+            );
         }
     }, [isOpen]);
 
-    // Fecha ao clicar fora ou dar scroll
+    // Fecha ao clicar fora, dar scroll ou redimensionar
     useEffect(() => {
-        const handleEvents = (event: Event) => {
+        const handleOutsideClick = (event: Event) => {
             const target = event.target as Node;
             const clickedInsideTrigger = dropdownRef.current?.contains(target);
             const clickedInsideMenu = menuRef.current?.contains(target);
 
             if (!clickedInsideTrigger && !clickedInsideMenu) {
-                setIsOpen(false);
+                setOpenState(false);
+            }
+        };
+
+        const handleResize = () => setOpenState(false);
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpenState(false);
             }
         };
 
         if (isOpen) {
-            document.addEventListener('mousedown', handleEvents);
-            window.addEventListener('scroll', handleEvents, true);
-            window.addEventListener('resize', () => setIsOpen(false));
+            document.addEventListener('mousedown', handleOutsideClick);
+            window.addEventListener('scroll', handleOutsideClick, true);
+            window.addEventListener('resize', handleResize);
+            document.addEventListener('keydown', handleKeyDown);
         }
 
         return () => {
-            document.removeEventListener('mousedown', handleEvents);
-            window.removeEventListener('scroll', handleEvents, true);
-            window.removeEventListener('resize', () => setIsOpen(false));
+            document.removeEventListener('mousedown', handleOutsideClick);
+            window.removeEventListener('scroll', handleOutsideClick, true);
+            window.removeEventListener('resize', handleResize);
+            document.removeEventListener('keydown', handleKeyDown);
         };
     }, [isOpen]);
 
@@ -79,13 +103,13 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({ id, currentStatu
         if (status !== currentStatus) {
             mutate(id, status);
         }
-        setIsOpen(false);
+        setOpenState(false);
     };
 
     const handleToggle = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        setIsOpen(!isOpen);
+        setOpenState(!isOpen);
     };
 
     const getStatusConfig = (s: Status) => {
@@ -123,25 +147,28 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({ id, currentStatu
                 type="button"
                 onClick={handleToggle}
                 disabled={isPending}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all shadow-sm whitespace-nowrap outline-none focus:ring-2 focus:ring-offset-1 focus:ring-slate-400
-                    ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}
-                `}
+                title={`Alterar status (${currentConfig.label})`}
+                className={compact
+                    ? `inline-flex items-center justify-center gap-0.5 h-7 px-1.5 rounded-md text-xs font-bold border transition-all whitespace-nowrap outline-none ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}`
+                    : `inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all shadow-sm whitespace-nowrap outline-none focus:ring-2 focus:ring-offset-1 focus:ring-slate-400 ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}`
+                }
             >
                 {isPending ? <Loader2 size={14} className="animate-spin" /> : <CurrentIcon size={14} />}
-                {currentConfig.label}
-                {!isPending && <ChevronDown size={12} className="opacity-50 ml-0.5" />}
+                {!compact && currentConfig.label}
+                {!isPending && <ChevronDown size={compact ? 11 : 12} className={compact ? 'opacity-70' : 'opacity-50 ml-0.5'} />}
             </button>
 
             {isOpen && createPortal(
                 <div
                     ref={menuRef}
-                    className="absolute mt-2 w-40 bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700/50 z-[9999] animate-fade-in overflow-hidden"
+                    className="fixed w-40 bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700/50 z-[9999] animate-fade-in overflow-hidden"
                     style={{
                         top: coords.top,
+                        bottom: coords.bottom,
                         left: coords.left,
-                        transform: 'translateX(-50%)'
                     }}
                     onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
                 >
                     <div className="p-1.5 flex flex-col gap-0.5">
                         {(['Pending', 'Done', 'Canceled'] as Status[]).map((status) => {
