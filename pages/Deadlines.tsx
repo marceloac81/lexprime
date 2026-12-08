@@ -7,10 +7,11 @@ import { CalendarClock } from 'lucide-react';
 import { formatDate, calculateDeadline } from '../utils/dateUtils';
 import { normalizeText, getInitials } from '../utils/textUtils';
 import { getAvatarColorStyles } from '../utils/styleUtils';
-import { Deadline } from '../types';
+import { Case, Deadline } from '../types';
 import { CalculatorModal } from '../components/CalculatorModal';
 import { StatusDropdown, Status } from '../components/StatusDropdown';
 import { DateRangePicker } from '../components/DateRangePicker';
+import { DeadlineQuickDrawer } from '../components/DeadlineQuickDrawer';
 
 const AnimatedCounter: React.FC<{ target: number, duration?: number }> = ({ target, duration = 800 }) => {
     const [count, setCount] = useState(0);
@@ -44,7 +45,7 @@ const AnimatedCounter: React.FC<{ target: number, duration?: number }> = ({ targ
 
 
 export const Deadlines: React.FC = () => {
-    const { deadlines, cases, addDeadline, updateDeadline, updateDeadlineStatus, deleteDeadline, clearDeadlines, holidays, resetHolidays, pendingAction, setPendingAction, addNotification, theme, isDarkMode, currentUser, teamMembers } = useStore();
+    const { deadlines, cases, clients, updateCase, addDeadline, updateDeadline, updateDeadlineStatus, deleteDeadline, clearDeadlines, holidays, resetHolidays, pendingAction, setPendingAction, addNotification, theme, isDarkMode, currentUser, teamMembers } = useStore();
 
     // State
     const [showCalculator, setShowCalculator] = useState(false);
@@ -100,6 +101,7 @@ export const Deadlines: React.FC = () => {
     const [openStatusMenuId, setOpenStatusMenuId] = useState<string | null>(null);
     const [rescheduleAnchor, setRescheduleAnchor] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
     const [customRescheduleDate, setCustomRescheduleDate] = useState<string>('');
+    const [selectedDeadlineId, setSelectedDeadlineId] = useState<string | null>(null);
 
     const handleCopy = (e: React.MouseEvent, text: string, id: string) => {
         e.stopPropagation();
@@ -202,6 +204,22 @@ export const Deadlines: React.FC = () => {
         });
         setRescheduleMenuId(null);
         setRescheduleAnchor(null);
+    };
+
+    const handleQuickAddOccurrence = (caseObj: Case, description: string) => {
+        const newOccurrence = {
+            id: Date.now().toString(),
+            date: todayStr,
+            description,
+        };
+        const updatedOccurrences = [...(caseObj.occurrences || []), newOccurrence].sort((a, b) =>
+            (b.date || '').localeCompare(a.date || '')
+        );
+        updateCase({
+            ...caseObj,
+            occurrences: updatedOccurrences,
+            lastUpdate: todayStr,
+        });
     };
 
     // Helper to get case details inside filter
@@ -1084,10 +1102,15 @@ export const Deadlines: React.FC = () => {
                                             return (
                                                 <tr
                                                     key={d.id}
+                                                    onClick={() => setSelectedDeadlineId(prev => (prev === d.id ? null : d.id))}
                                                     onDoubleClick={() => handleEditClick(d)}
-                                                    className={`relative ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''}`}
+                                                    className={`relative ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''} ${
+                                                        selectedDeadlineId === d.id
+                                                            ? (theme === 'hybrid' ? 'ring-1 ring-inset ring-[#00a884]/80' : 'ring-2 ring-inset ring-blue-500/60')
+                                                            : ''
+                                                    }`}
                                                     style={!isDarkMode ? { backgroundColor: getDayColor(dateStr) } : {}}
-                                                    title="Clique duplo para editar"
+                                                    title="1 clique para painel rápido • Clique duplo para editar"
                                                 >
                                                     <td className={`py-1.5 px-4 text-sm font-bold ${textStyle}`}>
                                                         
@@ -1476,7 +1499,7 @@ export const Deadlines: React.FC = () => {
                                         const displayCity = relatedCase ? `${relatedCase.city}-${relatedCase.uf}` : d.city && d.uf ? `${d.city}-${d.uf}` : '';
 
                                         return (
-                                            <div key={d.id} onDoubleClick={() => handleEditClick(d)} className={`bg-white dark:bg-dark-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative active:scale-[0.99] transition-transform ${isToday ? 'border-amber-200 bg-amber-50/50' : ''}`} title="Clique duplo para editar">
+                                            <div key={d.id} onClick={() => setSelectedDeadlineId(d.id)} onDoubleClick={() => handleEditClick(d)} className={`bg-white dark:bg-dark-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative active:scale-[0.99] transition-transform ${isToday ? 'border-amber-200 bg-amber-50/50' : ''}`} title="Toque para detalhes • Toque duplo para editar">
                                                 <div className="flex justify-between items-start mb-3">
                                                     <div className={`bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-xs font-mono font-bold text-slate-600 dark:text-slate-300 ${textStyle}`}>
                                                         {(d.startTime || '09:00').substring(0, 5)}
@@ -1859,6 +1882,49 @@ export const Deadlines: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Quick Side Drawer (1-click on row) */}
+            {(() => {
+                const selectedDeadline = selectedDeadlineId
+                    ? deadlines.find(item => item.id === selectedDeadlineId) || null
+                    : null;
+                const selectedCase = selectedDeadline?.caseId
+                    ? cases.find(c => c.id === selectedDeadline.caseId)
+                    : undefined;
+                const targetClientName = normalizeText(
+                    selectedCase?.clientName || selectedDeadline?.customerName || ''
+                );
+                const selectedClient = selectedCase?.clientId
+                    ? clients.find(cl => cl.id === selectedCase.clientId)
+                    : targetClientName
+                        ? clients.find(cl => normalizeText(cl.name) === targetClientName)
+                        : undefined;
+
+                return (
+                    <DeadlineQuickDrawer
+                        deadline={selectedDeadline}
+                        relatedCase={selectedCase}
+                        relatedClient={selectedClient}
+                        teamMembers={teamMembers}
+                        holidays={holidays}
+                        todayStr={todayStr}
+                        theme={theme}
+                        onClose={() => setSelectedDeadlineId(null)}
+                        onEditDeadline={(d) => handleEditClick(d)}
+                        onUpdateStatus={(id, s) => updateDeadlineStatus(id, s)}
+                        onQuickReschedule={applyQuickReschedule}
+                        onOpenCase={(caseId) => {
+                            setSelectedDeadlineId(null);
+                            setPendingAction(`editCase:${caseId}`);
+                        }}
+                        onOpenClient={(clientId) => {
+                            setSelectedDeadlineId(null);
+                            setPendingAction(`viewClient:${clientId}`);
+                        }}
+                        onAddOccurrence={handleQuickAddOccurrence}
+                    />
+                );
+            })()}
         </div>
     );
 };
