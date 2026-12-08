@@ -432,7 +432,7 @@ export const Settings: React.FC = () => {
     // Theme classes aligned with Dashboard, Team & Receipts
     const classes = {
         container: `animate-fade-in pb-20 relative min-h-full flex flex-col ${isHybrid ? 'bg-[#222e35]' : 'bg-slate-50/40'}`,
-        headerContainer: `sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-5 pb-4 border-b transition-colors shadow-sm no-print ${
+        headerContainer: `md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-5 pb-4 border-b transition-colors shadow-sm no-print ${
             isHybrid ? 'bg-[#202c33] border-emerald-500/20' : 'bg-slate-50 border-slate-200'
         }`,
         pageTitle: `text-2xl md:text-3xl font-bold tracking-tight ${isHybrid ? 'text-[#e9edef]' : 'text-slate-900'}`,

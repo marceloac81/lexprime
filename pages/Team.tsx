@@ -314,7 +314,7 @@ export const Team: React.FC = () => {
 
     const classes = {
         container: `animate-fade-in pb-20 relative min-h-full flex flex-col ${isHybrid ? 'bg-[#222e35]' : ''}`,
-        headerContainer: `sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${isHybrid ? 'bg-[#202c33] border-emerald-500/20' : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'}`,
+        headerContainer: `md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${isHybrid ? 'bg-[#202c33] border-emerald-500/20' : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'}`,
         pageTitle: `text-2xl md:text-3xl font-bold tracking-tight ${isHybrid ? 'text-[#e9edef]' : 'text-slate-900 dark:text-white'}`,
         pageSubtitle: `text-sm mt-1 ${isHybrid ? 'text-[#aebac1]' : 'text-slate-500 dark:text-slate-400'}`,
         panel: isHybrid ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700',
@@ -425,7 +425,7 @@ export const Team: React.FC = () => {
                 <div className={`rounded-xl shadow-sm border flex-1 flex flex-col ${classes.panel}`}>
                     <div>
                         <table className="w-full text-left border-collapse">
-                            <thead className="sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
+                            <thead className="md:sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                                 <tr className={`border-b ${classes.tableHeader}`}>
                                     <th
                                         className={classes.tableHeaderCell}

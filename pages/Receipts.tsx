@@ -739,8 +739,8 @@ export const Receipts: React.FC = () => {
 
   return (
     <div className={`min-h-full flex flex-col pb-12 ${isHybrid ? 'bg-[#222e35]' : 'bg-slate-50'}`}>
-      {/* Sticky Header */}
-      <div className={`sticky top-0 z-30 px-4 md:px-8 pt-4 pb-3 border-b shadow-sm ${
+      {/* Sticky Header on Desktop, Scrollable on Mobile */}
+      <div className={`md:sticky md:top-0 z-30 px-4 md:px-8 pt-4 pb-3 border-b shadow-sm ${
         isHybrid ? 'bg-[#202c33] border-emerald-500/20' : 'bg-white border-slate-200'
       }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

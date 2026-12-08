@@ -260,8 +260,8 @@ export const Cases: React.FC = () => {
 
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
-            {/* Header - Sticky */}
-            <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+            {/* Header - Sticky on Desktop, Scrollable on Mobile */}
+            <div ref={headerRef} className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -382,7 +382,7 @@ export const Cases: React.FC = () => {
                     {/* DESKTOP TABLE VIEW (Hidden on Mobile) */}
                     <div className="hidden md:block">
                         <table className="w-full text-left border-collapse">
-                            <thead className="sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
+                            <thead className="md:sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                                 <tr className={`border-b ${
                                     theme === 'hybrid' 
                                         ? 'border-[#354751] bg-[#202c33]'
@@ -502,7 +502,7 @@ export const Cases: React.FC = () => {
                     </div>
 
                     {/* MOBILE CARDS VIEW (Hidden on Desktop) */}
-                    <div className="md:hidden flex flex-col gap-4 overflow-y-auto pb-20 custom-scrollbar">
+                    <div className="md:hidden flex flex-col gap-4 pb-20">
                         {visibleCases.map((c, index) => (
                             <div
                                 key={c.id}

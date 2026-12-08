@@ -201,8 +201,8 @@ export const Calendario: React.FC = () => {
 
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
-            {/* Header - Sticky */}
-            <div className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+            {/* Header - Sticky on Desktop, Scrollable on Mobile */}
+            <div className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -283,7 +283,7 @@ export const Calendario: React.FC = () => {
             <div className="p-4 md:px-8 pt-2">
                 <div className="flex flex-col lg:flex-row gap-6 flex-1 min-h-0 pb-2">
                     {/* CALENDAR GRID */}
-                    <div className={`flex-[3] rounded-2xl shadow-sm border overflow-hidden flex flex-col min-h-[600px] relative ${theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700'}`}>
+                    <div className={`flex-[3] rounded-2xl shadow-sm border overflow-hidden flex flex-col lg:min-h-[600px] relative ${theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700'}`}>
                         <div className={`grid grid-cols-7 border-b shrink-0 ${theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-100 dark:border-slate-700'}`}>
                             {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(d => (
                                 <div key={d} className={`py-3 text-center text-[10px] font-bold uppercase tracking-widest ${theme === 'hybrid' ? 'text-[#aebac1] bg-[#202c33]/50' : 'text-slate-400 bg-slate-50/50 dark:bg-dark-900/50'}`}>{d}</div>

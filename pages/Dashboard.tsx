@@ -363,8 +363,8 @@ export const Dashboard: React.FC<{ setPage?: (page: string) => void }> = ({ setP
 
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full flex flex-col ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
-      {/* Header - Sticky */}
-      <div className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+      {/* Header - Sticky on Desktop, Scrollable on Mobile */}
+      <div className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
           ? 'bg-[#202c33] border-emerald-500/20'
           : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
           }`}>

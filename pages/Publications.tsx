@@ -554,8 +554,8 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
             </style>
 
             <div className="publications-main-view">
-                {/* Header - Sticky */}
-                <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+                {/* Header - Sticky on Desktop, Scrollable on Mobile */}
+                <div ref={headerRef} className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -863,7 +863,7 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                                     <col style={{ width: '10%' }} />
                                     <col style={{ width: '10%' }} />
                                 </colgroup>
-                                <thead className="sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
+                                <thead className="md:sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                                     <tr className={`text-xs font-bold uppercase tracking-widest border-b ${theme === 'hybrid' ? 'bg-[#202c33] text-[#8696a0] border-[#354751]' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
                                         <th className="pl-3 py-3 text-center">#</th>
                                         <th className="pl-1 py-3 text-center">
@@ -1053,7 +1053,7 @@ export const Publications: React.FC<PublicationsProps> = ({ setPage }) => {
                         </div>
 
                         {/* Mobile Cards View */}
-                        <div className="lg:hidden flex flex-col gap-4 overflow-y-auto pb-4 mt-4 custom-scrollbar">
+                        <div className="lg:hidden flex flex-col gap-4 pb-4 mt-4">
                             {displayedResults.map((item, idx) => {
                                 const seqNum = ((pageNumber - 1) * itemsPerPage) + idx + 1;
                                 const existingCase = findProcessInDatabase(item.numero_processo);

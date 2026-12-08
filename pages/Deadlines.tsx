@@ -880,8 +880,8 @@ export const Deadlines: React.FC = () => {
 
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
-            {/* Header - Sticky Compact Command Header */}
-            <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-2.5 md:pt-3 pb-2.5 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+            {/* Header - Sticky Compact Command Header on Desktop, Scrollable on Mobile */}
+            <div ref={headerRef} className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-2.5 md:pt-3 pb-2.5 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -1048,10 +1048,10 @@ export const Deadlines: React.FC = () => {
                 </div>
 
                 {/* Row 2: Tactical 1-Click Chips + Period Shortcuts */}
-                <div className={`mt-2 pt-2 border-t flex flex-wrap items-center justify-between gap-1.5 ${
+                <div className={`mt-2 pt-2 border-t flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-1.5 ${
                     theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-200/80 dark:border-slate-800'
                 }`}>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 md:flex-wrap md:overflow-visible [&_button]:shrink-0 [&_button]:whitespace-nowrap">
                         {/* Todos */}
                         <button
                             type="button"
@@ -1211,7 +1211,7 @@ export const Deadlines: React.FC = () => {
                     </div>
 
                     {/* Right Side: Period Quick Presets + Clear */}
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex items-center gap-1 overflow-x-auto pb-0.5 md:pb-0 md:flex-wrap md:overflow-visible [&_button]:shrink-0 [&_button]:whitespace-nowrap">
                         {[
                             { label: 'Amanhã', start: tomorrowStr, end: tomorrowStr },
                             { label: 'Semana', start: todayStr, end: endOfWeekStr },
@@ -1256,7 +1256,7 @@ export const Deadlines: React.FC = () => {
             <div className="px-4 md:px-8 pt-2.5">
                 <div className="hidden md:block bg-white dark:bg-dark-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative">
                     <table className="w-full text-left border-collapse">
-                        <thead className="bg-slate-800 dark:bg-dark-950 text-white transition-all sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
+                        <thead className="bg-slate-800 dark:bg-dark-950 text-white transition-all md:sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                             <tr>
                                 <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider w-24">Prazo</th>
                                 <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider">Atividade</th>

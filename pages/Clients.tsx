@@ -678,8 +678,8 @@ export const Clients: React.FC = () => {
 
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
-            {/* Header - Sticky */}
-            <div ref={headerRef} className={`sticky top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+            {/* Header - Sticky on Desktop, Scrollable on Mobile */}
+            <div ref={headerRef} className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-4 md:pt-6 pb-4 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -784,7 +784,7 @@ export const Clients: React.FC = () => {
             <div className="px-4 md:px-8 pt-4">
 
                 {viewMode === 'grid' ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 overflow-y-auto pb-20 custom-scrollbar">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-20">
                         {visibleClients.map((client, index) => (
                             <div key={client.id}
                                 className={`p-6 rounded-xl border shadow-sm hover:shadow-md transition-all group relative ${
@@ -878,7 +878,7 @@ export const Clients: React.FC = () => {
                     <div className={`${theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751]' : 'bg-white dark:bg-dark-800 border-slate-200 dark:border-slate-700'} rounded-xl shadow-sm border flex-1 flex flex-col transition-colors`}>
                         <div>
                             <table className="w-full text-left border-collapse">
-                                <thead className="sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
+                                <thead className="md:sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                                     <tr className={`border-b ${theme === 'hybrid' ? 'border-[#354751] bg-[#202c33]' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-dark-900'}`}>
                                         <th className={`py-2.5 px-4 text-xs font-semibold uppercase tracking-wider cursor-pointer transition-colors select-none ${
                                                 theme === 'hybrid' ? 'text-[#aebac1] hover:bg-[#202c33]' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-dark-700'

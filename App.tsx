@@ -104,8 +104,11 @@ const AppContent: React.FC = () => {
         onOpenSearch={() => setShowSearch(true)}
       />
 
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-16 md:pt-0">
-        <Navbar onMenuClick={() => setIsSidebarOpen(true)} />
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-12 md:pt-0">
+        <Navbar
+          onMenuClick={() => setIsSidebarOpen(true)}
+          onSearchClick={() => setShowSearch(true)}
+        />
 
         <SearchModal
           isOpen={showSearch}
