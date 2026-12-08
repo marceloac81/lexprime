@@ -483,11 +483,7 @@ export const Deadlines: React.FC = () => {
                     onClick={e => e.stopPropagation()}
                     onDoubleClick={e => e.stopPropagation()}
                     title={`Abrir portal: ${seg.href}`}
-                    className={`no-print-link inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md border text-[11px] font-semibold align-baseline transition-colors ${
-                        theme === 'hybrid'
-                            ? 'bg-blue-500/15 border-blue-400/30 text-blue-300 hover:bg-blue-500/25'
-                            : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
-                    }`}
+                    className="no-print-link inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md border text-[11px] font-semibold align-baseline transition-colors bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
                 >
                     <ExternalLink size={10} className="shrink-0" />
                     <span className="truncate max-w-[200px]">{seg.label}</span>
@@ -1300,27 +1296,19 @@ export const Deadlines: React.FC = () => {
                                 return (
                                     <React.Fragment key={dateStr}>
                                         {recessoDivider && (
-                                            <tr className={`border-y ${
-                                                theme === 'hybrid'
-                                                    ? 'bg-violet-950/40 border-violet-500/30 text-violet-200'
-                                                    : 'bg-gradient-to-r from-violet-50 via-purple-50/80 to-violet-50 border-violet-200 text-violet-900'
-                                            }`}>
+                                            <tr className="border-y bg-gradient-to-r from-violet-50 via-purple-50/80 to-violet-50 border-violet-200 text-violet-900">
                                                 <td colSpan={8} className="py-2 px-4">
                                                     <div className="flex items-center justify-center gap-2.5 text-xs">
-                                                        <Scale size={14} className={theme === 'hybrid' ? 'text-violet-300 shrink-0' : 'text-violet-600 shrink-0'} />
+                                                        <Scale size={14} className="text-violet-600 shrink-0" />
                                                         <span className="font-bold tracking-tight">
                                                             {recessoDivider.mode === 'skipped'
                                                                 ? 'Recesso Forense — Art. 220 CPC'
                                                                 : 'Início do Recesso Forense — Art. 220 CPC'}
                                                         </span>
-                                                        <span className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                                                            theme === 'hybrid'
-                                                                ? 'bg-violet-500/20 text-violet-200 border border-violet-400/30'
-                                                                : 'bg-white/90 text-violet-700 border border-violet-200'
-                                                        }`}>
+                                                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/90 text-violet-700 border border-violet-200">
                                                             20/12/{recessoDivider.yearStart} a 20/01/{recessoDivider.yearEnd}
                                                         </span>
-                                                        <span className={`hidden lg:inline text-[11px] ${theme === 'hybrid' ? 'text-violet-300/80' : 'text-violet-700/80'}`}>
+                                                        <span className="hidden lg:inline text-[11px] text-violet-700/80">
                                                             • Prazos processuais suspensos
                                                         </span>
                                                     </div>
@@ -1341,10 +1329,10 @@ export const Deadlines: React.FC = () => {
                                                         {countdownLabel && (
                                                             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
                                                                 dateStr === tomorrowStr
-                                                                    ? (theme === 'hybrid' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-amber-100/90 text-amber-800 border border-amber-300/70')
+                                                                    ? 'bg-amber-100/90 text-amber-800 border border-amber-300/70'
                                                                     : isPast
-                                                                        ? (theme === 'hybrid' ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-100/80 text-rose-700')
-                                                                        : (theme === 'hybrid' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/25' : 'bg-blue-50 text-blue-700 border border-blue-200/80')
+                                                                        ? 'bg-rose-100/80 text-rose-700'
+                                                                        : 'bg-blue-50 text-blue-700 border border-blue-200/80'
                                                             }`}>
                                                                 {countdownLabel}
                                                             </span>
@@ -1366,23 +1354,17 @@ export const Deadlines: React.FC = () => {
                                                     {/* Day Progress Indicator */}
                                                     <div className="flex items-center gap-2.5 shrink-0" title={`${doneInGroup} de ${totalInGroup} concluídos (${pendingInGroup} pendentes)`}>
                                                         <span className={`text-[11px] font-semibold tabular-nums ${
-                                                            pendingInGroup === 0
-                                                                ? (theme === 'hybrid' ? 'text-[#00a884]' : 'text-emerald-700')
-                                                                : (theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-600')
+                                                            pendingInGroup === 0 ? 'text-emerald-700' : 'text-slate-600'
                                                         }`}>
                                                             {doneInGroup}/{totalInGroup} concluídos
                                                             {pendingInGroup > 0 && (
                                                                 <span className="opacity-70 ml-1">• {pendingInGroup} pend.</span>
                                                             )}
                                                         </span>
-                                                        <div className={`w-20 h-1.5 rounded-full overflow-hidden ${
-                                                            theme === 'hybrid' ? 'bg-[#111b21]/70' : 'bg-black/10'
-                                                        }`}>
+                                                        <div className="w-20 h-1.5 rounded-full overflow-hidden bg-black/10">
                                                             <div
                                                                 className={`h-full rounded-full transition-all duration-300 ${
-                                                                    pendingInGroup === 0
-                                                                        ? (theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-emerald-500')
-                                                                        : (theme === 'hybrid' ? 'bg-blue-400' : 'bg-blue-600')
+                                                                    pendingInGroup === 0 ? 'bg-emerald-500' : 'bg-blue-600'
                                                                 }`}
                                                                 style={{ width: `${progressPct}%` }}
                                                             />
@@ -1418,7 +1400,7 @@ export const Deadlines: React.FC = () => {
                                                     onDoubleClick={() => handleEditClick(d)}
                                                     className={`relative ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''} ${
                                                         selectedDeadlineId === d.id
-                                                            ? (theme === 'hybrid' ? 'ring-1 ring-inset ring-[#00a884]/80' : 'ring-2 ring-inset ring-blue-500/60')
+                                                            ? 'ring-2 ring-inset ring-blue-500/60'
                                                             : ''
                                                     }`}
                                                     style={!isDarkMode ? { backgroundColor: getDayColor(dateStr) } : {}}
@@ -1445,20 +1427,16 @@ export const Deadlines: React.FC = () => {
                                                             {!isFinished && category.kind === 'hearing' && (
                                                                 <Scale
                                                                     size={14}
-                                                                    className={`shrink-0 ${theme === 'hybrid' ? 'text-violet-400' : 'text-violet-600'}`}
+                                                                    className="shrink-0 text-violet-600"
                                                                 />
                                                             )}
-                                                            <span className={!isFinished && category.kind === 'hearing' ? (theme === 'hybrid' ? 'text-violet-200' : 'text-violet-950') : ''}>
+                                                            <span className={!isFinished && category.kind === 'hearing' ? 'text-violet-950' : ''}>
                                                                 {renderActivityTitle(d.title)}
                                                             </span>
                                                             {conflictWarning && (
                                                                 <span
                                                                     title={conflictWarning}
-                                                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                                                                        theme === 'hybrid'
-                                                                            ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
-                                                                            : 'bg-amber-100 text-amber-800 border border-amber-300'
-                                                                    }`}
+                                                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 bg-amber-100 text-amber-800 border border-amber-300"
                                                                 >
                                                                     <AlertTriangle size={10} />
                                                                     Conflito
@@ -1472,7 +1450,7 @@ export const Deadlines: React.FC = () => {
                                                             {relatedCase?.number && (
                                                                 <button
                                                                     onClick={(e) => handleCopy(e, relatedCase.number, d.id + '-desktop')}
-                                                                    className={`group relative shrink-0 flex items-center justify-center rounded transition-all w-6 h-6 ${copiedId === d.id + '-desktop' ? 'text-green-500 opacity-100 bg-green-500/10' : theme === 'hybrid' ? 'text-[#aebac1] opacity-80 hover:opacity-100 hover:text-[#e9edef]' : 'text-slate-400 opacity-80 hover:opacity-100 hover:text-slate-700'}`}
+                                                                    className={`group relative shrink-0 flex items-center justify-center rounded transition-all w-6 h-6 ${copiedId === d.id + '-desktop' ? 'text-green-600 opacity-100 bg-green-500/10' : 'text-slate-400 opacity-80 hover:opacity-100 hover:text-slate-700'}`}
                                                                     title="Copiar número"
                                                                 >
                                                                     {copiedId === d.id + '-desktop' ? (
