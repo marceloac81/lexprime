@@ -149,8 +149,8 @@ export const StatusDropdown: React.FC<StatusDropdownProps> = ({ id, currentStatu
                 disabled={isPending}
                 title={`Alterar status (${currentConfig.label})`}
                 className={compact
-                    ? `inline-flex items-center justify-center gap-0.5 h-7 px-1.5 rounded-md text-xs font-bold border transition-all whitespace-nowrap outline-none ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}`
-                    : `inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all shadow-sm whitespace-nowrap outline-none focus:ring-2 focus:ring-offset-1 focus:ring-slate-400 ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}`
+                    ? `inline-flex items-center justify-center gap-0.5 h-6 2xl:h-7 px-1 2xl:px-1.5 rounded-md text-xs font-bold border transition-all whitespace-nowrap outline-none ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}`
+                    : `inline-flex items-center gap-1 2xl:gap-1.5 px-2.5 2xl:px-3 py-1.5 2xl:py-2 rounded-full text-xs font-bold border transition-all shadow-sm whitespace-nowrap outline-none focus:ring-2 focus:ring-offset-1 focus:ring-slate-400 ${currentConfig.color} ${isPending ? 'opacity-70 cursor-wait' : 'active:scale-95'}`
                 }
             >
                 {isPending ? <Loader2 size={14} className="animate-spin" /> : <CurrentIcon size={14} />}

@@ -877,7 +877,7 @@ export const Deadlines: React.FC = () => {
     return (
         <div className={`animate-fade-in pb-20 relative min-h-full ${theme === 'hybrid' ? 'bg-[#222e35]' : ''}`}>
             {/* Header - Sticky Compact Command Header on Desktop, Scrollable on Mobile */}
-            <div ref={headerRef} className={`md:sticky md:top-0 z-40 md:z-50 px-4 md:px-8 pt-2.5 md:pt-3 pb-2.5 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
+            <div ref={headerRef} className={`md:sticky md:top-0 z-40 md:z-50 px-3 2xl:px-8 pt-2.5 md:pt-3 pb-2.5 border-b transition-colors shadow-sm no-print ${theme === 'hybrid'
                 ? 'bg-[#202c33] border-emerald-500/20'
                 : 'bg-slate-50 dark:bg-dark-950 border-slate-200 dark:border-slate-800'
                 }`}>
@@ -1044,15 +1044,15 @@ export const Deadlines: React.FC = () => {
                 </div>
 
                 {/* Row 2: Tactical 1-Click Chips + Period Shortcuts */}
-                <div className={`mt-2 pt-2 border-t flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-1.5 ${
+                <div className={`mt-2 pt-2 border-t flex flex-col md:flex-row md:flex-nowrap 2xl:flex-wrap md:items-center justify-between gap-1 2xl:gap-1.5 ${
                     theme === 'hybrid' ? 'border-[#354751]' : 'border-slate-200/80 dark:border-slate-800'
                 }`}>
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 md:flex-wrap md:overflow-visible [&_button]:shrink-0 [&_button]:whitespace-nowrap">
+                    <div className="flex items-center gap-1 2xl:gap-1.5 overflow-x-auto pb-1 md:pb-0 md:flex-nowrap 2xl:flex-wrap 2xl:overflow-visible [&_button]:shrink-0 [&_button]:whitespace-nowrap">
                         {/* Todos */}
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('default')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border ${
                                 tacticalFilter === 'default'
                                     ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-slate-900 border-slate-900 text-white')
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100')
@@ -1065,14 +1065,14 @@ export const Deadlines: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('pending')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 tacticalFilter === 'pending'
                                     ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-blue-600 border-blue-600 text-white')
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100')
                             }`}
                         >
-                            <span>Só Pendentes</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span><span className="hidden 2xl:inline">Só </span>Pendentes</span>
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 tacticalFilter === 'pending'
                                     ? 'bg-white/20 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
@@ -1083,7 +1083,7 @@ export const Deadlines: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('overdue')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 tacticalFilter === 'overdue'
                                     ? 'bg-rose-600 border-rose-600 text-white'
                                     : overdueCount > 0
@@ -1093,7 +1093,7 @@ export const Deadlines: React.FC = () => {
                         >
                             <span className={`w-1.5 h-1.5 rounded-full ${tacticalFilter === 'overdue' ? 'bg-white' : 'bg-rose-500'}`} />
                             <span>Atrasados</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 tacticalFilter === 'overdue'
                                     ? 'bg-white/20 text-white'
                                     : overdueCount > 0
@@ -1106,7 +1106,7 @@ export const Deadlines: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('today')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 tacticalFilter === 'today'
                                     ? 'bg-amber-500 border-amber-500 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-amber-50')
@@ -1114,7 +1114,7 @@ export const Deadlines: React.FC = () => {
                         >
                             <span className={`w-1.5 h-1.5 rounded-full ${tacticalFilter === 'today' ? 'bg-white' : 'bg-amber-500'}`} />
                             <span>Hoje</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 tacticalFilter === 'today'
                                     ? 'bg-white/20 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
@@ -1125,15 +1125,15 @@ export const Deadlines: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('next7')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 tacticalFilter === 'next7'
                                     ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-blue-600 border-blue-600 text-white')
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-blue-50')
                             }`}
                         >
                             <span className={`w-1.5 h-1.5 rounded-full ${tacticalFilter === 'next7' ? 'bg-white' : 'bg-blue-500'}`} />
-                            <span>Próx. 7 dias</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span><span className="hidden 2xl:inline">Próx. </span>7 dias</span>
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 tacticalFilter === 'next7'
                                     ? 'bg-white/20 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
@@ -1144,15 +1144,15 @@ export const Deadlines: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('hearings')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 tacticalFilter === 'hearings'
                                     ? 'bg-purple-600 border-purple-600 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-purple-50')
                             }`}
                         >
-                            <Scale size={12} className={tacticalFilter === 'hearings' ? 'text-white' : 'text-purple-500'} />
+                            <Scale size={11} className={tacticalFilter === 'hearings' ? 'text-white' : 'text-purple-500'} />
                             <span>Audiências</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 tacticalFilter === 'hearings'
                                     ? 'bg-white/20 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
@@ -1163,23 +1163,23 @@ export const Deadlines: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => handleSelectTacticalFilter('done')}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 tacticalFilter === 'done'
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-emerald-50')
                             }`}
                             title="Concluídos nos últimos 30 dias (ou dentro do período selecionado)"
                         >
-                            <Check size={12} className={tacticalFilter === 'done' ? 'text-white' : 'text-emerald-500'} />
+                            <Check size={11} className={tacticalFilter === 'done' ? 'text-white' : 'text-emerald-500'} />
                             <span>Concluídos</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 tacticalFilter === 'done'
                                     ? 'bg-white/20 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
                             }`}>{doneRecentCount}</span>
                         </button>
 
-                        <div className={`hidden sm:block h-4 w-px mx-0.5 ${theme === 'hybrid' ? 'bg-[#354751]' : 'bg-slate-200'}`} />
+                        <div className={`hidden 2xl:block h-4 w-px mx-0.5 ${theme === 'hybrid' ? 'bg-[#354751]' : 'bg-slate-200'}`} />
 
                         {/* Meus Toggle */}
                         <button
@@ -1189,16 +1189,16 @@ export const Deadlines: React.FC = () => {
                                 setOnlyMine(next);
                                 if (next) setFilterResponsible('');
                             }}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors border inline-flex items-center gap-1.5 tabular-nums ${
+                            className={`px-2 2xl:px-2.5 py-1 rounded-full text-[10.5px] 2xl:text-[11px] font-bold transition-colors border inline-flex items-center gap-1 2xl:gap-1.5 tabular-nums ${
                                 onlyMine
                                     ? (theme === 'hybrid' ? 'bg-[#00a884] border-[#00a884] text-white' : 'bg-indigo-600 border-indigo-600 text-white')
                                     : (theme === 'hybrid' ? 'bg-[#2a3942] border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50')
                             }`}
                             title="Filtrar prazos atribuídos a mim"
                         >
-                            <UserIcon size={12} />
+                            <UserIcon size={11} />
                             <span>Meus{myInitials ? ` (${myInitials})` : ''}</span>
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                            <span className={`px-1 2xl:px-1.5 py-0.2 rounded-full text-[10px] ${
                                 onlyMine
                                     ? 'bg-white/20 text-white'
                                     : (theme === 'hybrid' ? 'bg-[#202c33] text-[#e9edef]' : 'bg-slate-100 text-slate-700')
@@ -1207,7 +1207,7 @@ export const Deadlines: React.FC = () => {
                     </div>
 
                     {/* Right Side: Period Quick Presets + Clear */}
-                    <div className="flex items-center gap-1 overflow-x-auto pb-0.5 md:pb-0 md:flex-wrap md:overflow-visible [&_button]:shrink-0 [&_button]:whitespace-nowrap">
+                    <div className="flex items-center gap-1 overflow-x-auto pb-0.5 md:pb-0 md:shrink-0 2xl:overflow-visible [&_button]:shrink-0 [&_button]:whitespace-nowrap">
                         {[
                             { label: 'Amanhã', start: tomorrowStr, end: tomorrowStr },
                             { label: 'Semana', start: todayStr, end: endOfWeekStr },
@@ -1220,7 +1220,7 @@ export const Deadlines: React.FC = () => {
                                     key={preset.label}
                                     type="button"
                                     onClick={() => handlePresetRange(preset.start, preset.end)}
-                                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors border ${
+                                    className={`px-1.5 2xl:px-2 py-0.5 rounded-md text-[10.5px] 2xl:text-[11px] font-semibold transition-colors border ${
                                         isActive
                                             ? (theme === 'hybrid' ? 'bg-[#00a884]/20 border-[#00a884]/50 text-[#00a884]' : 'bg-blue-50 border-blue-200 text-blue-700')
                                             : (theme === 'hybrid' ? 'bg-[#2a3942]/70 border-[#354751] text-[#aebac1] hover:text-white' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100')
@@ -1235,33 +1235,33 @@ export const Deadlines: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={clearAllFilters}
-                                className={`ml-1 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                                className={`ml-0.5 2xl:ml-1 px-1.5 2xl:px-2 py-0.5 rounded-md text-[10.5px] 2xl:text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
                                     theme === 'hybrid'
                                         ? 'text-rose-300 hover:bg-rose-500/15'
                                         : 'text-rose-600 hover:bg-rose-50'
                                 }`}
                                 title="Limpar todos os filtros"
                             >
-                                <X size={12} /> Limpar
+                                <X size={11} /> Limpar
                             </button>
                         )}
                     </div>
                 </div>
             </div>
 
-            <div className="px-4 md:px-8 pt-2.5">
+            <div className="px-3 2xl:px-8 pt-2.5">
                 <div className="hidden md:block bg-white dark:bg-dark-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative">
                     <table className="w-full text-left border-collapse">
                         <thead className="bg-slate-800 dark:bg-dark-950 text-white transition-all md:sticky z-30 shadow-sm" style={{ top: Math.max(0, headerHeight - 1) }}>
                             <tr>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider w-24">Prazo</th>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider">Atividade</th>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider w-[265px] min-w-[265px] max-w-[265px]">Processo</th>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider">Nome</th>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider">Local</th>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider">Município-UF</th>
-                                <th className="py-3 px-2 text-xs font-semibold uppercase tracking-wider w-16 text-center" title="Responsável">Resp.</th>
-                                <th className="py-3 px-4 text-xs font-semibold uppercase tracking-wider w-40 text-center status-col">Status</th>
+                                <th className="py-2.5 2xl:py-3 px-2.5 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider w-14 2xl:w-24">Prazo</th>
+                                <th className="py-2.5 2xl:py-3 px-2 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider w-[175px] 2xl:w-auto">Atividade</th>
+                                <th className="py-2.5 2xl:py-3 px-2 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider w-[238px] min-w-[238px] max-w-[238px] 2xl:w-[265px] 2xl:min-w-[265px] 2xl:max-w-[265px]">Processo</th>
+                                <th className="py-2.5 2xl:py-3 px-2 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider">Nome</th>
+                                <th className="py-2.5 2xl:py-3 px-2 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider">Local</th>
+                                <th className="py-2.5 2xl:py-3 px-2 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Município-UF</th>
+                                <th className="py-2.5 2xl:py-3 px-1 2xl:px-2 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider w-11 2xl:w-16 text-center" title="Responsável">Resp.</th>
+                                <th className="py-2.5 2xl:py-3 px-1.5 2xl:px-4 text-[11px] 2xl:text-xs font-semibold uppercase tracking-wider w-[126px] 2xl:w-40 text-center status-col">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1407,7 +1407,7 @@ export const Deadlines: React.FC = () => {
                                                     title="1 clique para painel rápido • Clique duplo para editar"
                                                 >
                                                     <td
-                                                        className={`py-1.5 pl-3.5 pr-4 text-sm font-bold whitespace-nowrap ${leftAccentClass} ${textStyle}`}
+                                                        className={`py-1.5 pl-2.5 pr-2 2xl:pl-3.5 2xl:pr-4 text-sm font-bold whitespace-nowrap ${leftAccentClass} ${textStyle}`}
                                                         title={!isFinished && category.kind !== 'followup' ? category.label : undefined}
                                                     >
                                                         <div className="inline-flex items-center gap-1">
@@ -1422,7 +1422,7 @@ export const Deadlines: React.FC = () => {
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={`py-1.5 px-4 text-sm font-bold leading-snug ${textStyle}`}>
+                                                    <td className={`py-1.5 px-2 2xl:px-4 w-[175px] max-w-[195px] 2xl:w-auto 2xl:max-w-none text-sm font-bold leading-snug ${textStyle}`}>
                                                         <div className="flex items-center gap-1.5 flex-wrap">
                                                             {!isFinished && category.kind === 'hearing' && (
                                                                 <Scale
@@ -1444,13 +1444,13 @@ export const Deadlines: React.FC = () => {
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={`py-1.5 px-4 w-[265px] min-w-[265px] max-w-[265px] overflow-hidden ${textStyle}`}>
-                                                        <div className="text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
+                                                    <td className={`py-1.5 px-2 2xl:px-4 w-[238px] min-w-[238px] max-w-[238px] 2xl:w-[265px] 2xl:min-w-[265px] 2xl:max-w-[265px] overflow-hidden ${textStyle}`}>
+                                                        <div className="text-sm font-bold flex items-center gap-1 2xl:gap-1.5 whitespace-nowrap">
                                                             <span>{relatedCase?.number || '-'}</span>
                                                             {relatedCase?.number && (
                                                                 <button
                                                                     onClick={(e) => handleCopy(e, relatedCase.number, d.id + '-desktop')}
-                                                                    className={`group relative shrink-0 flex items-center justify-center rounded transition-all w-6 h-6 ${copiedId === d.id + '-desktop' ? 'text-green-600 opacity-100 bg-green-500/10' : 'text-slate-400 opacity-80 hover:opacity-100 hover:text-slate-700'}`}
+                                                                    className={`group relative shrink-0 flex items-center justify-center rounded transition-all w-5 h-5 2xl:w-6 2xl:h-6 ${copiedId === d.id + '-desktop' ? 'text-green-600 opacity-100 bg-green-500/10' : 'text-slate-400 opacity-80 hover:opacity-100 hover:text-slate-700'}`}
                                                                     title="Copiar número"
                                                                 >
                                                                     {copiedId === d.id + '-desktop' ? (
@@ -1462,18 +1462,18 @@ export const Deadlines: React.FC = () => {
                                                             )}
                                                         </div>
                                                         {(relatedCase?.tribunal || relatedCase?.area) && (
-                                                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-normal">
+                                                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-normal truncate">
                                                                 {relatedCase?.tribunal && <span>{relatedCase.tribunal} {relatedCase.area && '- '}</span>}
                                                                 {relatedCase?.area}
                                                             </div>
                                                         )}
                                                     </td>
-                                                    <td className="py-1.5 px-4">
-                                                        <div className="flex flex-col gap-0.5 max-w-[200px]">
-                                                            <div className={`inline-block px-2.5 py-0.5 rounded-lg border text-sm font-medium truncate ${isFinished
+                                                    <td className="py-1.5 px-2 2xl:px-4">
+                                                        <div className="flex flex-col gap-0.5 max-w-[168px] 2xl:max-w-[200px]">
+                                                            <div className={`inline-block px-2 2xl:px-2.5 py-0.5 rounded-lg border text-sm font-medium truncate ${isFinished
                                                                 ? 'bg-slate-50/50 border-slate-200 text-slate-500 line-through dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-500 opacity-80'
                                                                 : 'bg-white/80 border-slate-200 text-slate-700 shadow-sm dark:bg-dark-800/80 dark:border-slate-600 dark:text-slate-200'
-                                                                }`}>
+                                                                }`} title={displayCustomer}>
                                                                 {displayCustomer}
                                                             </div>
                                                             {relatedCase?.opposingParty && (
@@ -1484,13 +1484,13 @@ export const Deadlines: React.FC = () => {
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={`py-1.5 px-4 text-sm font-medium leading-tight max-w-[200px] ${textStyle}`} title={displayCourt}>
+                                                    <td className={`py-1.5 px-2 2xl:px-4 text-sm font-medium leading-tight max-w-[115px] 2xl:max-w-[200px] ${textStyle}`} title={displayCourt}>
                                                         {displayCourt}
                                                     </td>
-                                                    <td className={`py-1.5 px-4 text-sm font-medium max-w-[150px] truncate ${textStyle}`} title={displayCity}>
+                                                    <td className={`py-1.5 px-2 2xl:px-4 text-sm font-medium max-w-[110px] 2xl:max-w-[150px] truncate ${textStyle}`} title={displayCity}>
                                                         {displayCity}
                                                     </td>
-                                                    <td className="py-1.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                                                    <td className="py-1.5 px-1 2xl:px-2 text-center" onClick={(e) => e.stopPropagation()}>
                                                         <div className="avatar-container flex -space-x-2 justify-center items-center">
                                                             {(d.assignedIds || (d.assignedTo ? [d.assignedTo] : [])).length > 0 ? (() => {
                                                                 const ids = d.assignedIds || (d.assignedTo ? [d.assignedTo] : []);
@@ -1539,7 +1539,7 @@ export const Deadlines: React.FC = () => {
                                                         </div>
                                                     </td>
                                                     <td
-                                                        className="py-1.5 px-2 text-center status-col relative group/status"
+                                                        className="py-1.5 px-1 2xl:px-2 text-center status-col relative group/status"
                                                         title=""
                                                         onClick={(e) => e.stopPropagation()}
                                                         onDoubleClick={(e) => e.stopPropagation()}
@@ -1608,7 +1608,7 @@ export const Deadlines: React.FC = () => {
                                                                                     setCustomRescheduleDate(d.dueDate < todayStr ? todayStr : d.dueDate);
                                                                                 }}
                                                                                 title="Reagendar em 1 clique"
-                                                                                className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                                                                                className={`w-6 h-6 2xl:w-7 2xl:h-7 rounded-md flex items-center justify-center transition-colors ${
                                                                                     rescheduleMenuId === d.id
                                                                                         ? (theme === 'hybrid' ? 'bg-[#00a884] text-white' : 'bg-blue-600 text-white')
                                                                                         : (theme === 'hybrid' ? 'text-amber-300 hover:bg-[#354751]' : 'text-blue-600 hover:bg-blue-50')
@@ -1622,7 +1622,7 @@ export const Deadlines: React.FC = () => {
                                                                                     type="button"
                                                                                     onClick={() => setPendingAction(`editCase:${d.caseId}`)}
                                                                                     title={`Abrir processo ${relatedCase.number}`}
-                                                                                    className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                                                                                    className={`w-6 h-6 2xl:w-7 2xl:h-7 rounded-md flex items-center justify-center transition-colors ${
                                                                                         theme === 'hybrid'
                                                                                             ? 'text-[#aebac1] hover:bg-[#354751] hover:text-white'
                                                                                             : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
@@ -1636,7 +1636,7 @@ export const Deadlines: React.FC = () => {
                                                                                 type="button"
                                                                                 onClick={() => handleEditClick(d)}
                                                                                 title="Editar prazo"
-                                                                                className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+                                                                                className={`w-6 h-6 2xl:w-7 2xl:h-7 rounded-md flex items-center justify-center transition-colors ${
                                                                                     theme === 'hybrid'
                                                                                         ? 'text-[#aebac1] hover:bg-[#354751] hover:text-white'
                                                                                         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
