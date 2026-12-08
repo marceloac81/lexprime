@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useStore } from '../context/Store';
 import { ChevronLeft, ChevronRight, Plus, Clock, Search, CheckCircle2, AlertCircle, X, Edit, ChevronDown, User, MapPin, RefreshCw, Copy, Globe, Smartphone, Check, Trash2, RotateCcw, CalendarIcon } from '../components/Icons';
 import { supabase } from '../utils/supabaseClient';
-import { calculateDeadline, formatDate } from '../utils/dateUtils';
+import { calculateDeadline, formatDate, isHoliday, isRecessoForense } from '../utils/dateUtils';
 import { getInitials } from '../utils/textUtils';
 import { getAvatarColorStyles } from '../utils/styleUtils';
 import { Deadline, Case, Holiday } from '../types';
@@ -107,6 +107,8 @@ export const Calendario: React.FC = () => {
         .sort((a, b) => (a.startTime || '09:00').localeCompare(b.startTime || '09:00'));
     const selectedAppointments = appointments.filter(a => a.date.startsWith(selectedDateStr));
     const selectedDateObj = new Date(selectedDateStr + 'T12:00:00'); // Safe parse
+    const selectedDayHoliday = isHoliday(new Date(`${selectedDateStr}T00:00:00Z`), holidays);
+    const isSelectedDayRecesso = selectedDayHoliday === 'Recesso Forense (Art. 220 CPC)' || isRecessoForense(new Date(`${selectedDateStr}T00:00:00Z`));
     const formattedSelectedDate = (() => {
         const raw = selectedDateObj.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
         return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
@@ -293,6 +295,10 @@ export const Calendario: React.FC = () => {
                                     if (day === null) return <div key={idx} className={`border-b border-r ${theme === 'hybrid' ? 'bg-[#202c33]/30 border-[#354751]' : 'bg-slate-50/30 dark:bg-dark-900/30 border-slate-100 dark:border-slate-800'}`} />;
 
                                     const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                                    const cellDateUtc = new Date(Date.UTC(currentDate.getFullYear(), currentDate.getMonth(), day));
+                                    const dayHolidayName = isHoliday(cellDateUtc, holidays);
+                                    const isCellRecesso = isRecessoForense(cellDateUtc);
+                                    const isSpecificHoliday = Boolean(dayHolidayName && dayHolidayName !== 'Recesso Forense (Art. 220 CPC)');
                                     const dayDeadlines = deadlines
                                         .filter(d => d.dueDate === dateStr)
                                         .sort((a, b) => (a.startTime || '09:00').localeCompare(b.startTime || '09:00'));
@@ -302,35 +308,105 @@ export const Calendario: React.FC = () => {
                                     const isToday = todayStr === dateStr;
                                     const isSelected = selectedDateStr === dateStr;
 
+                                    const cellSpecialBg = !isSelected && !isToday
+                                        ? (isSpecificHoliday
+                                            ? (theme === 'hybrid' ? 'bg-teal-500/[0.08]' : 'bg-teal-50/55')
+                                            : isCellRecesso
+                                                ? (theme === 'hybrid' ? 'bg-violet-500/[0.07]' : 'bg-violet-50/50')
+                                                : '')
+                                        : '';
+
                                     return (
                                         <div
                                             key={idx}
                                             onClick={() => setSelectedDateStr(dateStr)}
                                             className={`border-b border-r p-1 md:p-2 min-h-[150px] md:min-h-[180px] relative group cursor-pointer transition-colors
                                 ${theme === 'hybrid' 
-                                    ? `border-[#354751] ${isSelected ? 'bg-[#00a884]/10 ring-2 ring-inset ring-[#00a884]/50' : 'hover:bg-[#202c33]/50'} ${isToday && !isSelected ? 'bg-[#00a884]/5' : ''}`
-                                    : `${isSelected ? 'bg-primary-50 dark:bg-primary-900/10 ring-2 ring-inset ring-primary-500/50' : 'hover:bg-slate-50 dark:hover:bg-dark-900/50'} ${isToday && !isSelected ? 'bg-blue-50/30 dark:bg-blue-900/10' : ''} border-slate-100 dark:border-slate-800`
+                                    ? `border-[#354751] ${isSelected ? 'bg-[#00a884]/10 ring-2 ring-inset ring-[#00a884]/50' : `hover:bg-[#202c33]/50 ${cellSpecialBg}`} ${isToday && !isSelected ? 'bg-[#00a884]/5' : ''}`
+                                    : `${isSelected ? 'bg-primary-50 dark:bg-primary-900/10 ring-2 ring-inset ring-primary-500/50' : `hover:bg-slate-50 dark:hover:bg-dark-900/50 ${cellSpecialBg}`} ${isToday && !isSelected ? 'bg-blue-50/30 dark:bg-blue-900/10' : ''} border-slate-100 dark:border-slate-800`
                                 }
                             `}
                                         >
-                                            <span className={`text-sm font-bold block mb-2 w-7 h-7 flex items-center justify-center rounded-full 
-                                ${isToday 
-                                    ? (theme === 'hybrid' ? 'bg-[#00a884] text-white shadow-md' : 'bg-primary-600 text-white shadow-md') 
-                                    : (theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-700 dark:text-slate-300')
-                                }
-                                ${isSelected && !isToday ? (theme === 'hybrid' ? 'bg-[#354751] text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white') : ''}
-                            `}>
-                                                {day}
-                                            </span>
+                                            <div className="flex items-center justify-between gap-1 mb-1.5">
+                                                <span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full shrink-0 
+                                    ${isToday 
+                                        ? (theme === 'hybrid' ? 'bg-[#00a884] text-white shadow-md' : 'bg-primary-600 text-white shadow-md') 
+                                        : (theme === 'hybrid' ? 'text-[#e9edef]' : 'text-slate-700 dark:text-slate-300')
+                                    }
+                                    ${isSelected && !isToday ? (theme === 'hybrid' ? 'bg-[#354751] text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white') : ''}
+                                `}>
+                                                    {day}
+                                                </span>
+
+                                                {dayHolidayName && (
+                                                    isSpecificHoliday ? (
+                                                        <span
+                                                            title={dayHolidayName}
+                                                            className={`hidden sm:inline-block text-[9px] font-bold px-1.5 py-0.5 rounded truncate max-w-[100px] ${
+                                                                theme === 'hybrid'
+                                                                    ? 'bg-teal-500/20 text-teal-300'
+                                                                    : 'bg-teal-100 text-teal-800'
+                                                            }`}
+                                                        >
+                                                            {dayHolidayName}
+                                                        </span>
+                                                    ) : isCellRecesso ? (
+                                                        <span
+                                                            title="Recesso Forense (Art. 220 CPC) — Curso do prazo suspenso"
+                                                            className={`hidden sm:inline-block text-[9px] font-bold px-1.5 py-0.5 rounded truncate max-w-[100px] ${
+                                                                theme === 'hybrid'
+                                                                    ? 'bg-violet-500/20 text-violet-300'
+                                                                    : 'bg-violet-100 text-violet-700'
+                                                            }`}
+                                                        >
+                                                            Recesso
+                                                        </span>
+                                                    ) : null
+                                                )}
+                                            </div>
 
                                             <div className="space-y-1">
                                                 {dayDeadlines.map(d => {
                                                     const dCase = cases.find(c => c.id === d.caseId);
                                                     const procNum = dCase?.number || 'Avulso';
+                                                    const clientName = dCase?.clientName || d.customerName || 'Avulso';
+                                                    const isDone = d.status === 'Done' || d.isDone;
+                                                    const isCanceled = d.status === 'Canceled';
+                                                    const isUrgentOrOverdue = !isDone && !isCanceled && (d.priority === 'High' || dateStr < todayStr);
+                                                    const statusLabel = isDone ? 'Concluído' : isCanceled ? 'Cancelado' : 'Pendente';
+
+                                                    const pillClass = isDone
+                                                        ? (theme === 'hybrid'
+                                                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500 line-through opacity-80'
+                                                            : 'bg-emerald-50 text-emerald-700 border-emerald-500 line-through opacity-80')
+                                                        : isCanceled
+                                                            ? (theme === 'hybrid'
+                                                                ? 'bg-[#354751]/70 text-[#8696a0] border-[#8696a0] line-through opacity-60'
+                                                                : 'bg-slate-100 text-slate-500 border-slate-400 line-through opacity-60')
+                                                            : isUrgentOrOverdue
+                                                                ? (theme === 'hybrid'
+                                                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500'
+                                                                    : 'bg-rose-100 text-rose-700 border-rose-500')
+                                                                : dateStr === todayStr
+                                                                    ? (theme === 'hybrid'
+                                                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500'
+                                                                        : 'bg-amber-100 text-amber-800 border-amber-500')
+                                                                    : (theme === 'hybrid'
+                                                                        ? 'bg-blue-500/20 text-blue-300 border-blue-400'
+                                                                        : 'bg-blue-50 text-blue-700 border-blue-500');
+
                                                     return (
-                                                        <div key={d.id} className="text-[10px] px-1 md:px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300 truncate border-l-2 border-rose-500 font-medium" title={`${(d.startTime || '09:00').slice(0, 5)} - ${d.title}\nProcesso: ${procNum}`}>
-                                                            <span className="hidden md:inline">{(d.startTime || '09:00').slice(0, 5)} - {d.title}</span>
-                                                            <span className="md:hidden">{(d.startTime || '09:00').slice(0, 5)}</span>
+                                                        <div
+                                                            key={d.id}
+                                                            className={`text-[10px] px-1 md:px-1.5 py-0.5 rounded truncate border-l-2 font-medium ${pillClass}`}
+                                                            title={`${(d.startTime || '09:00').slice(0, 5)} - ${d.title} (${statusLabel})\nCliente: ${clientName}\nProcesso: ${procNum}`}
+                                                        >
+                                                            <span className="hidden md:inline">
+                                                                {isDone ? '✓ ' : ''}{(d.startTime || '09:00').slice(0, 5)} - {d.title}
+                                                            </span>
+                                                            <span className="md:hidden">
+                                                                {isDone ? '✓ ' : ''}{(d.startTime || '09:00').slice(0, 5)}
+                                                            </span>
                                                         </div>
                                                     );
                                                 })}
@@ -344,6 +420,21 @@ export const Calendario: React.FC = () => {
                                     )
                                 })}
                             </div>
+                        </div>
+
+                        {/* Compact Calendar Legend */}
+                        <div className={`px-4 py-2 border-t flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-semibold shrink-0 ${
+                            theme === 'hybrid'
+                                ? 'bg-[#202c33]/70 border-[#354751] text-[#aebac1]'
+                                : 'bg-slate-50/80 border-slate-100 text-slate-500'
+                        }`}>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-rose-500" /> Urgente / Atrasado</span>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-amber-500" /> Hoje</span>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-blue-500" /> Pendente</span>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-emerald-500" /> Concluído</span>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-slate-400" /> Cancelado</span>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-teal-500" /> Feriado</span>
+                            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-violet-500" /> Recesso Art. 220</span>
                         </div>
                     </div>
 
@@ -384,6 +475,21 @@ export const Calendario: React.FC = () => {
                                 </button>
                             </div>
                         </div>
+
+                        {selectedDayHoliday && (
+                            <div className={`px-4 py-2 border-b text-xs font-semibold flex items-center gap-2 ${
+                                isSelectedDayRecesso
+                                    ? (theme === 'hybrid' ? 'bg-violet-500/15 border-violet-500/30 text-violet-200' : 'bg-violet-50 border-violet-100 text-violet-800')
+                                    : (theme === 'hybrid' ? 'bg-teal-500/15 border-teal-500/30 text-teal-200' : 'bg-teal-50 border-teal-100 text-teal-800')
+                            }`}>
+                                <CalendarIcon size={14} className="shrink-0" />
+                                <span className="truncate">
+                                    {isSelectedDayRecesso && selectedDayHoliday === 'Recesso Forense (Art. 220 CPC)'
+                                        ? 'Recesso Forense (Art. 220 CPC) — Prazo processual suspenso'
+                                        : selectedDayHoliday}
+                                </span>
+                            </div>
+                        )}
 
                         <div className="flex-1 overflow-y-auto p-4 space-y-1.5 custom-scrollbar">
                             {displayedDeadlines.length === 0 && selectedAppointments.length === 0 ? (

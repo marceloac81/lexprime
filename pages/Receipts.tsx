@@ -269,7 +269,7 @@ const printReceiptDocument = (r: Receipt) => {
 };
 
 export const Receipts: React.FC = () => {
-  const { receipts, addReceipt, updateReceipt, deleteReceipt, clients, cases, teamMembers, theme, addNotification } = useStore();
+  const { receipts, addReceipt, updateReceipt, deleteReceipt, clients, cases, teamMembers, theme, addNotification, pendingAction, setPendingAction } = useStore();
 
   const [activeTab, setActiveTab] = useState<'emitter' | 'history'>('emitter');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -578,6 +578,17 @@ export const Receipts: React.FC = () => {
     setLayoutMode(r.layoutMode || 'two-copy');
     setActiveTab('emitter');
   };
+
+  useEffect(() => {
+    if (pendingAction?.startsWith('viewReceipt:')) {
+      const id = pendingAction.split(':')[1];
+      const found = receipts.find(r => r.id === id);
+      if (found) {
+        loadReceiptIntoForm(found, 'edit');
+      }
+      setPendingAction(null);
+    }
+  }, [pendingAction, receipts, setPendingAction]);
 
   const filteredHistory = useMemo(() => {
     if (!historySearch.trim()) return receipts;

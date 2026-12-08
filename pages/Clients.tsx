@@ -193,8 +193,16 @@ export const Clients: React.FC = () => {
         if (pendingAction === 'newClient') {
             handleOpenNew();
             setPendingAction(null);
+        } else if (pendingAction?.startsWith('viewClient:')) {
+            const id = pendingAction.split(':')[1];
+            const found = clients.find(c => c.id === id);
+            if (found) {
+                setSelectedClient(found);
+                setShowDetailModal(true);
+            }
+            setPendingAction(null);
         }
-    }, [pendingAction, setPendingAction]);
+    }, [pendingAction, setPendingAction, clients]);
 
     const filteredClients = clients.filter(c => {
         const normalizedTerm = normalizeText(searchTerm);

@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard, Briefcase, Clock, CalendarIcon, Users,
   Settings, LogOut, Moon, Sun, X, User, ChevronLeft, ChevronRight, FileText, Calculator,
-  Check, ChevronUp
+  Check, ChevronUp, Search
 } from './Icons';
 import { Receipt } from 'lucide-react';
 import { useStore } from '../context/Store';
@@ -17,6 +17,7 @@ interface SidebarProps {
   close: () => void;
   collapsed: boolean;
   toggleCollapse: () => void;
+  onOpenSearch: () => void;
 }
 
 const NavItem = ({ page, icon: Icon, label, active, onClick, count, collapsed, theme }: any) => (
@@ -59,7 +60,7 @@ const NavItem = ({ page, icon: Icon, label, active, onClick, count, collapsed, t
   </button>
 );
 
-export const Sidebar: React.FC<SidebarProps> = ({ activePage, setPage, isOpen, close, collapsed, toggleCollapse }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activePage, setPage, isOpen, close, collapsed, toggleCollapse, onOpenSearch }) => {
   const { logout, theme, setTheme, currentUser, deadlines, appointments } = useStore();
   const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
@@ -158,6 +159,37 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, setPage, isOpen, c
         {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
       </button>
 
+
+      {/* Global Search Trigger */}
+      <div className={`px-4 mb-2.5 ${collapsed ? 'flex justify-center' : ''}`}>
+        <button
+          type="button"
+          onClick={() => {
+            onOpenSearch();
+            close();
+          }}
+          title="Buscar (Ctrl+K)"
+          className={`${collapsed ? 'w-10 h-10 justify-center' : 'w-full px-3 py-2 justify-between'} flex items-center gap-2 rounded-xl border text-xs transition-colors ${
+            theme === 'hybrid'
+              ? 'bg-[#202c33] border-[#354751] text-[#aebac1] hover:text-[#e9edef] hover:border-[#00a884]/50'
+              : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <Search size={collapsed ? 17 : 15} className="shrink-0" />
+            {!collapsed && <span className="truncate font-medium">Buscar...</span>}
+          </span>
+          {!collapsed && (
+            <kbd className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
+              theme === 'hybrid'
+                ? 'bg-[#111b21] border-[#354751] text-[#8696a0]'
+                : 'bg-white border-slate-200 text-slate-400'
+            }`}>
+              Ctrl K
+            </kbd>
+          )}
+        </button>
+      </div>
 
       <nav className={`flex-1 px-4 space-y-1 overflow-y-auto custom-scrollbar overflow-x-hidden ${collapsed ? 'items-center flex flex-col' : ''}`}>
         <NavItem collapsed={collapsed} theme={theme} page="dashboard" icon={LayoutDashboard} label="Dashboard" active={activePage === 'dashboard'} onClick={handleNavClick} />

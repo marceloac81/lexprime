@@ -35,24 +35,25 @@ const AppContent: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-  // Global Keyboard shortcut for Search (Cmd+K)
+  // Global Keyboard shortcut for Search (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (!currentUser) return;
         e.preventDefault();
         setShowSearch(prev => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [currentUser]);
 
   // Handle Quick Actions Navigation
   useEffect(() => {
-    if (pendingAction === 'newCase') setCurrentPage('cases');
-    if (pendingAction === 'newClient') setCurrentPage('clients');
+    if (pendingAction === 'newCase' || pendingAction?.startsWith('editCase:')) setCurrentPage('cases');
+    if (pendingAction === 'newClient' || pendingAction?.startsWith('viewClient:')) setCurrentPage('clients');
     if (pendingAction === 'newDeadline' || pendingAction?.startsWith('editDeadline:')) setCurrentPage('deadlines');
-    if (pendingAction?.startsWith('editCase:')) setCurrentPage('cases');
+    if (pendingAction?.startsWith('viewReceipt:')) setCurrentPage('receipts');
   }, [pendingAction]);
 
   // Route Protection for Settings
@@ -100,6 +101,7 @@ const AppContent: React.FC = () => {
         close={() => setIsSidebarOpen(false)}
         collapsed={isSidebarCollapsed}
         toggleCollapse={() => setIsSidebarCollapsed(prev => !prev)}
+        onOpenSearch={() => setShowSearch(true)}
       />
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative pt-16 md:pt-0">
