@@ -21,7 +21,7 @@ import {
 import { Status, StatusDropdown } from './StatusDropdown';
 import { calculateDeadline, formatDate } from '../utils/dateUtils';
 import { getTribunalPortal } from '../utils/cnjUtils';
-import { getInitials } from '../utils/textUtils';
+import { getInitials, parseTextWithUrls } from '../utils/textUtils';
 import { getAvatarColorStyles } from '../utils/styleUtils';
 
 interface DeadlineQuickDrawerProps {
@@ -244,7 +244,27 @@ export const DeadlineQuickDrawer: React.FC<DeadlineQuickDrawerProps> = ({
                 <h2 className={`text-base font-extrabold leading-snug mb-3 ${
                     status === 'Done' || status === 'Canceled' ? 'line-through opacity-75' : ''
                 }`}>
-                    {deadline.title}
+                    {parseTextWithUrls(deadline.title).map((seg, i) =>
+                        seg.type === 'url' && seg.href ? (
+                            <a
+                                key={i}
+                                href={seg.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Abrir portal: ${seg.href}`}
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md border text-xs font-semibold align-baseline transition-colors ${
+                                    isHybrid
+                                        ? 'bg-blue-500/15 border-blue-400/30 text-blue-300 hover:bg-blue-500/25'
+                                        : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                                }`}
+                            >
+                                <ExternalLink size={11} className="shrink-0" />
+                                <span>{seg.label}</span>
+                            </a>
+                        ) : (
+                            <React.Fragment key={i}>{seg.value}</React.Fragment>
+                        )
+                    )}
                 </h2>
 
                 {/* Quick Actions Bar */}

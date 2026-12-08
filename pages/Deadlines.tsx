@@ -2,10 +2,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../context/Store';
-import { Clock, Check, X, Printer, CalendarIcon, Edit, ChevronLeft, ChevronRight, User as UserIcon, Users, Search, Plus, Trash2, Copy, Scale, Briefcase } from '../components/Icons';
-import { CalendarClock } from 'lucide-react';
-import { formatDate, calculateDeadline } from '../utils/dateUtils';
-import { normalizeText, getInitials } from '../utils/textUtils';
+import { Clock, Check, X, Printer, CalendarIcon, Edit, ChevronLeft, ChevronRight, User as UserIcon, Users, Search, Plus, Trash2, Copy, Scale, Briefcase, ExternalLink } from '../components/Icons';
+import { CalendarClock, AlertTriangle } from 'lucide-react';
+import { formatDate, calculateDeadline, isHoliday, isWeekend } from '../utils/dateUtils';
+import { normalizeText, getInitials, parseTextWithUrls } from '../utils/textUtils';
 import { getAvatarColorStyles } from '../utils/styleUtils';
 import { Case, Deadline } from '../types';
 import { CalculatorModal } from '../components/CalculatorModal';
@@ -258,7 +258,244 @@ export const Deadlines: React.FC = () => {
     const isHearingOrJudgment = (d: Deadline): boolean => {
         if (d.type === 'Audiência') return true;
         const norm = normalizeText(d.title || '');
-        return norm.includes('audiencia') || norm.includes('julgamento') || norm.includes('sessao') || norm.includes('sustentacao');
+        return (
+            norm.includes('audiencia') ||
+            norm.includes('julgamento') ||
+            norm.includes('sessao') ||
+            norm.includes('sustentacao') ||
+            norm.includes('pericia') ||
+            norm.includes('conciliacao') ||
+            norm.includes('mediacao')
+        );
+    };
+
+    const getDeadlineCategory = (d: Deadline): { kind: 'hearing' | 'fatal' | 'followup'; label: string } => {
+        const norm = normalizeText(d.title || '');
+        if (isHearingOrJudgment(d)) {
+            if (norm.includes('julgamento') || norm.includes('sessao') || norm.includes('sustentacao')) {
+                return { kind: 'hearing', label: 'Julgamento' };
+            }
+            if (norm.includes('pericia')) {
+                return { kind: 'hearing', label: 'Perícia' };
+            }
+            return { kind: 'hearing', label: 'Audiência' };
+        }
+
+        const startsWithFollowUp = /^(acompanhar|verificar|cobrar|ligar|enviar|aguardar|consultar|assinar|protocolar copia|retirar)\b/.test(norm);
+        const fatalKeywords = [
+            'prazo fatal',
+            'fatal',
+            'contestacao',
+            'recurso',
+            'apelacao',
+            'agravo',
+            'embargos',
+            'contrarrazoes',
+            'impugnacao',
+            'replica',
+            'alegacoes',
+            'memoriais',
+            'ultimas declaracoes',
+            'habilitacao',
+            'emenda',
+            'reconvencao',
+            'mandado de seguranca',
+            'cumprimento de sentenca',
+            'liquidacao',
+            'prestacao de contas',
+            'especificacao de provas',
+            'defesa',
+            'quesitos',
+            'interposicao',
+            'aditamento',
+            'manifestacao',
+        ];
+        const hasFatalKeyword = fatalKeywords.some(kw => norm.includes(kw));
+        if (hasFatalKeyword && (!startsWithFollowUp || norm.includes('fatal'))) {
+            return { kind: 'fatal', label: 'Prazo Fatal' };
+        }
+        if (!startsWithFollowUp && d.countType === 'business' && typeof d.days === 'number' && d.days > 0) {
+            return { kind: 'fatal', label: 'Prazo CPC' };
+        }
+        return { kind: 'followup', label: 'Acompanhamento' };
+    };
+
+    // Detect schedule conflicts among pending hearings/judgments for the same lawyer within 60 minutes
+    const hearingConflictsById = React.useMemo(() => {
+        const conflictMap = new Map<string, string>();
+        const byDate = new Map<string, Deadline[]>();
+
+        for (const item of deadlines) {
+            if (getStatus(item) !== 'Pending') continue;
+            if (!isHearingOrJudgment(item)) continue;
+            if (!item.dueDate) continue;
+            const list = byDate.get(item.dueDate) || [];
+            list.push(item);
+            byDate.set(item.dueDate, list);
+        }
+
+        const toMinutes = (timeStr?: string): number | null => {
+            if (!timeStr) return null;
+            const parts = timeStr.split(':');
+            if (parts.length < 2) return null;
+            const h = Number(parts[0]);
+            const m = Number(parts[1]);
+            if (Number.isNaN(h) || Number.isNaN(m)) return null;
+            return h * 60 + m;
+        };
+
+        const getAssignees = (item: Deadline): string[] =>
+            item.assignedIds && item.assignedIds.length > 0
+                ? item.assignedIds
+                : item.assignedTo
+                    ? [item.assignedTo]
+                    : [];
+
+        byDate.forEach(items => {
+            if (items.length < 2) return;
+            for (let i = 0; i < items.length; i++) {
+                const a = items[i];
+                const minsA = toMinutes(a.startTime || '09:00');
+                if (minsA === null) continue;
+                const assigneesA = getAssignees(a);
+                if (assigneesA.length === 0) continue;
+
+                for (let j = i + 1; j < items.length; j++) {
+                    const b = items[j];
+                    const minsB = toMinutes(b.startTime || '09:00');
+                    if (minsB === null) continue;
+                    if (Math.abs(minsA - minsB) > 60) continue;
+
+                    const assigneesB = getAssignees(b);
+                    const sharedIds = assigneesA.filter(id => assigneesB.includes(id));
+                    if (sharedIds.length === 0) continue;
+
+                    const lawyerNames = sharedIds
+                        .map(id => {
+                            const m = teamMembers.find(tm => tm.id === id);
+                            return m ? getInitials(m.name, m.initials) : '';
+                        })
+                        .filter(Boolean)
+                        .join(', ');
+
+                    const timeA = (a.startTime || '09:00').substring(0, 5);
+                    const timeB = (b.startTime || '09:00').substring(0, 5);
+
+                    const msgA = `Conflito de horário${lawyerNames ? ` (${lawyerNames})` : ''} com "${b.title}" às ${timeB}`;
+                    const msgB = `Conflito de horário${lawyerNames ? ` (${lawyerNames})` : ''} com "${a.title}" às ${timeA}`;
+
+                    conflictMap.set(a.id, conflictMap.has(a.id) ? `${conflictMap.get(a.id)} • ${msgA}` : msgA);
+                    conflictMap.set(b.id, conflictMap.has(b.id) ? `${conflictMap.get(b.id)} • ${msgB}` : msgB);
+                }
+            }
+        });
+
+        return conflictMap;
+    }, [deadlines, teamMembers]);
+
+    // Count business days (Art. 224 CPC: excludes start day, includes target day, respects holidays & Art. 220 Recesso)
+    const getBusinessDaysBetween = (fromStr: string, toStr: string): number => {
+        if (!fromStr || !toStr || fromStr === toStr) return 0;
+        const [fy, fm, fd] = fromStr.split('-').map(Number);
+        const [ty, tm, td] = toStr.split('-').map(Number);
+        if ([fy, fm, fd, ty, tm, td].some(Number.isNaN)) return 0;
+
+        const forward = toStr > fromStr;
+        const cur = new Date(Date.UTC(forward ? fy : ty, (forward ? fm : tm) - 1, forward ? fd : td));
+        const end = new Date(Date.UTC(forward ? ty : fy, (forward ? tm : fm) - 1, forward ? td : fd));
+        let count = 0;
+        let safety = 0;
+        while (cur < end && safety < 730) {
+            safety++;
+            cur.setUTCDate(cur.getUTCDate() + 1);
+            if (!isWeekend(cur) && !isHoliday(cur, holidays)) {
+                count++;
+            }
+        }
+        return count;
+    };
+
+    const getCalendarDaysBetween = (fromStr: string, toStr: string): number => {
+        const [fy, fm, fd] = fromStr.split('-').map(Number);
+        const [ty, tm, td] = toStr.split('-').map(Number);
+        if ([fy, fm, fd, ty, tm, td].some(Number.isNaN)) return 0;
+        const a = Date.UTC(fy, fm - 1, fd);
+        const b = Date.UTC(ty, tm - 1, td);
+        return Math.round(Math.abs(b - a) / 86400000);
+    };
+
+    const getCountdownLabel = (dateStr: string): string | null => {
+        if (!dateStr || dateStr === todayStr) return null;
+        if (dateStr === tomorrowStr) return 'Amanhã';
+
+        const bDays = getBusinessDaysBetween(todayStr, dateStr);
+        const cDays = getCalendarDaysBetween(todayStr, dateStr);
+
+        if (dateStr > todayStr) {
+            if (bDays > 0) {
+                return bDays === 1 ? 'Em 1 dia útil' : `Em ${bDays} dias úteis`;
+            }
+            return cDays === 1 ? 'Amanhã' : `Em ${cDays} dias`;
+        }
+
+        // Past dates
+        if (cDays === 1) return 'Ontem';
+        if (bDays > 0) {
+            return bDays === 1 ? 'Há 1 dia útil' : `Há ${bDays}d úteis`;
+        }
+        return `Há ${cDays} dias`;
+    };
+
+    const getRecessoDividerBetween = (
+        prevDateStr: string | undefined,
+        currDateStr: string
+    ): { yearStart: number; yearEnd: number; mode: 'skipped' | 'entered' } | null => {
+        if (!prevDateStr || !currDateStr || prevDateStr >= currDateStr) return null;
+        const prevYear = Number(prevDateStr.slice(0, 4));
+        const currYear = Number(currDateStr.slice(0, 4));
+        if (Number.isNaN(prevYear) || Number.isNaN(currYear)) return null;
+
+        for (let y = prevYear; y <= currYear; y++) {
+            const recessoStart = `${y}-12-20`;
+            const recessoEnd = `${y + 1}-01-20`;
+            if (prevDateStr < recessoStart && currDateStr > recessoEnd) {
+                return { yearStart: y, yearEnd: y + 1, mode: 'skipped' };
+            }
+            if (prevDateStr < recessoStart && currDateStr >= recessoStart && currDateStr <= recessoEnd) {
+                return { yearStart: y, yearEnd: y + 1, mode: 'entered' };
+            }
+        }
+        return null;
+    };
+
+    const renderActivityTitle = (title: string) => {
+        const segments = parseTextWithUrls(title);
+        if (segments.every(seg => seg.type === 'text')) {
+            return title;
+        }
+        return segments.map((seg, i) =>
+            seg.type === 'url' && seg.href ? (
+                <a
+                    key={i}
+                    href={seg.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={e => e.stopPropagation()}
+                    onDoubleClick={e => e.stopPropagation()}
+                    title={`Abrir portal: ${seg.href}`}
+                    className={`no-print-link inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md border text-[11px] font-semibold align-baseline transition-colors ${
+                        theme === 'hybrid'
+                            ? 'bg-blue-500/15 border-blue-400/30 text-blue-300 hover:bg-blue-500/25'
+                            : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                    }`}
+                >
+                    <ExternalLink size={10} className="shrink-0" />
+                    <span className="truncate max-w-[200px]">{seg.label}</span>
+                </a>
+            ) : (
+                <React.Fragment key={i}>{seg.value}</React.Fragment>
+            )
+        );
     };
 
     const selectedResponsibleMember = filterResponsible ? teamMembers.find(m => m.id === filterResponsible) : undefined;
@@ -1034,15 +1271,21 @@ export const Deadlines: React.FC = () => {
                         <tbody>
                             {dates.map((dateStr, idx) => {
                                 const groupItems = groupedDeadlines[dateStr];
+                                const prevDateStr = idx > 0 ? dates[idx - 1] : undefined;
+                                const recessoDivider = getRecessoDividerBetween(prevDateStr, dateStr);
                                 const isAltGroup = idx % 2 !== 0;
                                 const parts = dateStr.split('-');
                                 let formattedDate = dateStr;
                                 let weekday = '';
                                 let isToday = dateStr === todayStr;
                                 const isPast = dateStr < todayStr;
+                                const totalInGroup = groupItems.length;
+                                const doneInGroup = groupItems.filter(d => getStatus(d) === 'Done').length;
                                 const pendingInGroup = groupItems.filter(d => getStatus(d) === 'Pending').length;
                                 const hasPending = pendingInGroup > 0;
                                 const isDelayed = isPast && hasPending;
+                                const progressPct = totalInGroup > 0 ? Math.round((doneInGroup / totalInGroup) * 100) : 0;
+                                const countdownLabel = getCountdownLabel(dateStr);
 
                                 if (parts.length === 3) {
                                     const [y, m, d] = parts.map(Number);
@@ -1056,34 +1299,95 @@ export const Deadlines: React.FC = () => {
 
                                 return (
                                     <React.Fragment key={dateStr}>
+                                        {recessoDivider && (
+                                            <tr className={`border-y ${
+                                                theme === 'hybrid'
+                                                    ? 'bg-violet-950/40 border-violet-500/30 text-violet-200'
+                                                    : 'bg-gradient-to-r from-violet-50 via-purple-50/80 to-violet-50 border-violet-200 text-violet-900'
+                                            }`}>
+                                                <td colSpan={8} className="py-2 px-4">
+                                                    <div className="flex items-center justify-center gap-2.5 text-xs">
+                                                        <Scale size={14} className={theme === 'hybrid' ? 'text-violet-300 shrink-0' : 'text-violet-600 shrink-0'} />
+                                                        <span className="font-bold tracking-tight">
+                                                            {recessoDivider.mode === 'skipped'
+                                                                ? 'Recesso Forense — Art. 220 CPC'
+                                                                : 'Início do Recesso Forense — Art. 220 CPC'}
+                                                        </span>
+                                                        <span className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                                                            theme === 'hybrid'
+                                                                ? 'bg-violet-500/20 text-violet-200 border border-violet-400/30'
+                                                                : 'bg-white/90 text-violet-700 border border-violet-200'
+                                                        }`}>
+                                                            20/12/{recessoDivider.yearStart} a 20/01/{recessoDivider.yearEnd}
+                                                        </span>
+                                                        <span className={`hidden lg:inline text-[11px] ${theme === 'hybrid' ? 'text-violet-300/80' : 'text-violet-700/80'}`}>
+                                                            • Prazos processuais suspensos
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
+
                                         <tr
                                             className={`${getDateStyle(dateStr)} border-b-[2.5px] border-t-[3px] border-t-slate-800 dark:border-t-slate-500 ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''}`}
                                             style={!isDarkMode ? { backgroundColor: getHeaderColor(dateStr) } : {}}
                                         >
                                             <td colSpan={8} className="py-1.5 px-4">
-                                                <div className="flex items-center gap-3">
-                                                    <span className={`text-base ${isToday ? 'font-extrabold' : 'font-bold'}`}>{formattedDate}</span>
-                                                    <span className={`opacity-80 font-medium text-xs ${isToday ? 'text-black dark:text-white' : ''}`}>{weekday}</span>
-                                                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
-                                                        pendingInGroup > 0
-                                                            ? (theme === 'hybrid' ? 'bg-[#111b21]/50 text-[#aebac1]' : 'bg-black/5 text-slate-600 dark:bg-white/10 dark:text-slate-300')
-                                                            : (theme === 'hybrid' ? 'bg-[#00a884]/15 text-[#00a884]' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300')
-                                                    }`}>
-                                                        {pendingInGroup > 0
-                                                            ? `${pendingInGroup} ${pendingInGroup === 1 ? 'pendente' : 'pendentes'}`
-                                                            : 'Tudo concluído'}
-                                                    </span>
-                                                    {isToday && <span className="bg-slate-900 text-amber-400 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse">HOJE</span>}
-                                                    {isDelayed && (
-                                                    <div className="inline-flex items-center gap-2">
-                                                        <span className="bg-rose-600 text-white dark:bg-rose-500/20 dark:text-rose-400 dark:border dark:border-rose-500/30 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider shadow-sm">
-                                                            ATRASADO
-                                                        </span>
-                                                        <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                                                            Reagende, cumpra ou cancele a atividade.
-                                                        </span>
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <div className="flex items-center gap-2.5 flex-wrap">
+                                                        <span className={`text-base ${isToday ? 'font-extrabold' : 'font-bold'}`}>{formattedDate}</span>
+                                                        <span className={`opacity-80 font-medium text-xs ${isToday ? 'text-black dark:text-white' : ''}`}>{weekday}</span>
+
+                                                        {countdownLabel && (
+                                                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                                                                dateStr === tomorrowStr
+                                                                    ? (theme === 'hybrid' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-amber-100/90 text-amber-800 border border-amber-300/70')
+                                                                    : isPast
+                                                                        ? (theme === 'hybrid' ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-100/80 text-rose-700')
+                                                                        : (theme === 'hybrid' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/25' : 'bg-blue-50 text-blue-700 border border-blue-200/80')
+                                                            }`}>
+                                                                {countdownLabel}
+                                                            </span>
+                                                        )}
+
+                                                        {isToday && <span className="bg-slate-900 text-amber-400 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider shadow-sm animate-pulse">HOJE</span>}
+                                                        {isDelayed && (
+                                                            <div className="inline-flex items-center gap-2">
+                                                                <span className="bg-rose-600 text-white dark:bg-rose-500/20 dark:text-rose-400 dark:border dark:border-rose-500/30 text-[10px] px-2 py-0.5 rounded font-bold uppercase tracking-wider shadow-sm">
+                                                                    ATRASADO
+                                                                </span>
+                                                                <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                                                                    Reagende, cumpra ou cancele a atividade.
+                                                                </span>
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                )}
+
+                                                    {/* Day Progress Indicator */}
+                                                    <div className="flex items-center gap-2.5 shrink-0" title={`${doneInGroup} de ${totalInGroup} concluídos (${pendingInGroup} pendentes)`}>
+                                                        <span className={`text-[11px] font-semibold tabular-nums ${
+                                                            pendingInGroup === 0
+                                                                ? (theme === 'hybrid' ? 'text-[#00a884]' : 'text-emerald-700')
+                                                                : (theme === 'hybrid' ? 'text-[#aebac1]' : 'text-slate-600')
+                                                        }`}>
+                                                            {doneInGroup}/{totalInGroup} concluídos
+                                                            {pendingInGroup > 0 && (
+                                                                <span className="opacity-70 ml-1">• {pendingInGroup} pend.</span>
+                                                            )}
+                                                        </span>
+                                                        <div className={`w-20 h-1.5 rounded-full overflow-hidden ${
+                                                            theme === 'hybrid' ? 'bg-[#111b21]/70' : 'bg-black/10'
+                                                        }`}>
+                                                            <div
+                                                                className={`h-full rounded-full transition-all duration-300 ${
+                                                                    pendingInGroup === 0
+                                                                        ? (theme === 'hybrid' ? 'bg-[#00a884]' : 'bg-emerald-500')
+                                                                        : (theme === 'hybrid' ? 'bg-blue-400' : 'bg-blue-600')
+                                                                }`}
+                                                                style={{ width: `${progressPct}%` }}
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </td>
                                         </tr>
@@ -1097,7 +1401,15 @@ export const Deadlines: React.FC = () => {
                                             const displayCustomer = relatedCase?.clientName || d.customerName || 'Sem Cliente';
                                             const displayCourt = relatedCase?.court || d.court || '-';
                                             const displayCity = relatedCase ? `${relatedCase.city}-${relatedCase.uf}` : d.city && d.uf ? `${d.city}-${d.uf}` : '-';
-                                            const isItemDelayed = isPast && status === 'Pending';
+                                            const category = getDeadlineCategory(d);
+                                            const conflictWarning = !isFinished ? hearingConflictsById.get(d.id) : undefined;
+                                            const leftAccentClass = isFinished
+                                                ? 'border-l-[3px] border-l-transparent'
+                                                : category.kind === 'hearing'
+                                                    ? 'border-l-[3px] border-l-violet-500'
+                                                    : category.kind === 'fatal'
+                                                        ? 'border-l-[3px] border-l-rose-500'
+                                                        : 'border-l-[3px] border-l-transparent';
 
                                             return (
                                                 <tr
@@ -1112,12 +1424,47 @@ export const Deadlines: React.FC = () => {
                                                     style={!isDarkMode ? { backgroundColor: getDayColor(dateStr) } : {}}
                                                     title="1 clique para painel rápido • Clique duplo para editar"
                                                 >
-                                                    <td className={`py-1.5 px-4 text-sm font-bold ${textStyle}`}>
-                                                        
-                                                        {(d.startTime || '09:00').substring(0, 5)}
+                                                    <td
+                                                        className={`py-1.5 pl-3.5 pr-4 text-sm font-bold whitespace-nowrap ${leftAccentClass} ${textStyle}`}
+                                                        title={!isFinished && category.kind !== 'followup' ? category.label : undefined}
+                                                    >
+                                                        <div className="inline-flex items-center gap-1">
+                                                            <span>{(d.startTime || '09:00').substring(0, 5)}</span>
+                                                            {conflictWarning && (
+                                                                <span
+                                                                    title={conflictWarning}
+                                                                    className="inline-flex items-center justify-center text-rose-600 dark:text-rose-400 animate-pulse"
+                                                                >
+                                                                    <AlertTriangle size={13} />
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className={`py-1.5 px-4 text-sm font-bold leading-snug ${textStyle}`}>
-                                                        {d.title}
+                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                            {!isFinished && category.kind === 'hearing' && (
+                                                                <Scale
+                                                                    size={14}
+                                                                    className={`shrink-0 ${theme === 'hybrid' ? 'text-violet-400' : 'text-violet-600'}`}
+                                                                />
+                                                            )}
+                                                            <span className={!isFinished && category.kind === 'hearing' ? (theme === 'hybrid' ? 'text-violet-200' : 'text-violet-950') : ''}>
+                                                                {renderActivityTitle(d.title)}
+                                                            </span>
+                                                            {conflictWarning && (
+                                                                <span
+                                                                    title={conflictWarning}
+                                                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                                                                        theme === 'hybrid'
+                                                                            ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                                                                            : 'bg-amber-100 text-amber-800 border border-amber-300'
+                                                                    }`}
+                                                                >
+                                                                    <AlertTriangle size={10} />
+                                                                    Conflito
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className={`py-1.5 px-4 w-[265px] min-w-[265px] max-w-[265px] overflow-hidden ${textStyle}`}>
                                                         <div className="text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
@@ -1450,14 +1797,21 @@ export const Deadlines: React.FC = () => {
                 </div>
 
                 <div className="md:hidden flex flex-col gap-6 pb-20 no-print">
-                    {dates.map(dateStr => {
+                    {dates.map((dateStr, idx) => {
                         const groupItems = groupedDeadlines[dateStr];
+                        const prevDateStr = idx > 0 ? dates[idx - 1] : undefined;
+                        const recessoDivider = getRecessoDividerBetween(prevDateStr, dateStr);
                         let formattedDate = dateStr;
                         let weekday = '';
                         let isToday = dateStr === todayStr;
                         const isPast = dateStr < todayStr;
-                        const hasPending = groupItems.some(d => getStatus(d) === 'Pending');
+                        const totalInGroup = groupItems.length;
+                        const doneInGroup = groupItems.filter(d => getStatus(d) === 'Done').length;
+                        const pendingInGroup = groupItems.filter(d => getStatus(d) === 'Pending').length;
+                        const hasPending = pendingInGroup > 0;
                         const isDelayed = isPast && hasPending;
+                        const progressPct = totalInGroup > 0 ? Math.round((doneInGroup / totalInGroup) * 100) : 0;
+                        const countdownLabel = getCountdownLabel(dateStr);
 
                         const parts = dateStr.split('-');
                         if (parts.length === 3) {
@@ -1470,49 +1824,103 @@ export const Deadlines: React.FC = () => {
                         }
 
                         return (
-                            <div key={dateStr} className={`${!isToday ? 'border-t-4 border-slate-800 dark:border-slate-500 pt-4 mt-4' : ''}`}>
-                                <div className={`px-4 py-2 mb-2 rounded-lg shadow-sm flex items-center justify-between
-                                    ${isToday ? 'bg-amber-400 text-slate-900 border-b-2 border-amber-500' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}
-                                `}>
-                                    <div className={`font-bold ${isToday ? 'text-lg' : ''}`}>{formattedDate} <span className="text-sm font-normal opacity-80 capitalize ml-1">{weekday}</span></div>
-                                    {isToday && <span className="bg-slate-900 text-amber-400 text-xs px-2 py-0.5 rounded font-bold uppercase animate-pulse">HOJE</span>}
-                                    {isDelayed && (
-                                    <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5">
-                                        <span className="bg-rose-600 text-white dark:bg-rose-500/20 dark:text-rose-400 dark:border dark:border-rose-500/30 text-xs px-2 py-0.5 rounded font-bold uppercase">
-                                            ATRASADO
-                                        </span>
-                                        <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                                            Reagende, cumpra ou cancele a atividade.
+                            <React.Fragment key={dateStr}>
+                                {recessoDivider && (
+                                    <div className="px-3.5 py-2.5 rounded-xl border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 flex flex-col items-center gap-1 text-center">
+                                        <div className="inline-flex items-center gap-1.5 text-xs font-bold">
+                                            <Scale size={14} className="text-violet-600 dark:text-violet-300" />
+                                            <span>Recesso Forense — Art. 220 CPC</span>
+                                        </div>
+                                        <span className="text-[11px] font-mono opacity-90">
+                                            20/12/{recessoDivider.yearStart} a 20/01/{recessoDivider.yearEnd} • Prazos suspensos
                                         </span>
                                     </div>
                                 )}
-                                </div>
 
-                                <div className="space-y-3">
-                                    {groupItems.map(d => {
-                                        const relatedCase = getCaseDetails(d.caseId);
-                                        const status = getStatus(d);
-                                        const isFinished = status === 'Done' || status === 'Canceled';
-                                        const textStyle = isFinished ? 'line-through text-slate-500 dark:text-slate-500 opacity-80' : '';
-                                        const displayCustomer = relatedCase?.clientName || d.customerName || 'Sem Cliente';
-                                        const displayCourt = relatedCase?.court || d.court || '-';
-                                        const displayCity = relatedCase ? `${relatedCase.city}-${relatedCase.uf}` : d.city && d.uf ? `${d.city}-${d.uf}` : '';
+                                <div className={`${!isToday ? 'border-t-4 border-slate-800 dark:border-slate-500 pt-4 mt-4' : ''}`}>
+                                    <div className={`px-4 py-2 mb-2 rounded-lg shadow-sm space-y-1.5
+                                        ${isToday ? 'bg-amber-400 text-slate-900 border-b-2 border-amber-500' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}
+                                    `}>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className={`font-bold ${isToday ? 'text-lg' : ''}`}>
+                                                {formattedDate} <span className="text-sm font-normal opacity-80 capitalize ml-1">{weekday}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                {countdownLabel && (
+                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                                                        {countdownLabel}
+                                                    </span>
+                                                )}
+                                                {isToday && <span className="bg-slate-900 text-amber-400 text-xs px-2 py-0.5 rounded font-bold uppercase animate-pulse">HOJE</span>}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-semibold opacity-80 tabular-nums">
+                                                {doneInGroup}/{totalInGroup} concluídos
+                                            </span>
+                                            <div className="w-24 h-1.5 rounded-full bg-black/10 overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full ${pendingInGroup === 0 ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                                                    style={{ width: `${progressPct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                        {isDelayed && (
+                                            <div className="flex items-center gap-1.5 pt-0.5">
+                                                <span className="bg-rose-600 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase">
+                                                    ATRASADO
+                                                </span>
+                                                <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                                    Reagende, cumpra ou cancele.
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
 
-                                        return (
-                                            <div key={d.id} onClick={() => setSelectedDeadlineId(d.id)} onDoubleClick={() => handleEditClick(d)} className={`bg-white dark:bg-dark-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative active:scale-[0.99] transition-transform ${isToday ? 'border-amber-200 bg-amber-50/50' : ''}`} title="Toque para detalhes • Toque duplo para editar">
-                                                <div className="flex justify-between items-start mb-3">
-                                                    <div className={`bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-xs font-mono font-bold text-slate-600 dark:text-slate-300 ${textStyle}`}>
-                                                        {(d.startTime || '09:00').substring(0, 5)}
+                                    <div className="space-y-3">
+                                        {groupItems.map(d => {
+                                            const relatedCase = getCaseDetails(d.caseId);
+                                            const status = getStatus(d);
+                                            const isFinished = status === 'Done' || status === 'Canceled';
+                                            const textStyle = isFinished ? 'line-through text-slate-500 dark:text-slate-500 opacity-80' : '';
+                                            const displayCustomer = relatedCase?.clientName || d.customerName || 'Sem Cliente';
+                                            const displayCourt = relatedCase?.court || d.court || '-';
+                                            const displayCity = relatedCase ? `${relatedCase.city}-${relatedCase.uf}` : d.city && d.uf ? `${d.city}-${d.uf}` : '';
+                                            const category = getDeadlineCategory(d);
+                                            const conflictWarning = !isFinished ? hearingConflictsById.get(d.id) : undefined;
+                                            const mobileAccent = isFinished
+                                                ? ''
+                                                : category.kind === 'hearing'
+                                                    ? 'border-l-4 border-l-violet-500'
+                                                    : category.kind === 'fatal'
+                                                        ? 'border-l-4 border-l-rose-500'
+                                                        : '';
+
+                                            return (
+                                                <div key={d.id} onClick={() => setSelectedDeadlineId(d.id)} onDoubleClick={() => handleEditClick(d)} className={`bg-white dark:bg-dark-800 p-5 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative active:scale-[0.99] transition-transform ${mobileAccent} ${isToday ? 'border-amber-200 bg-amber-50/50' : ''}`} title="Toque para detalhes • Toque duplo para editar">
+                                                    <div className="flex justify-between items-start mb-3">
+                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                            <div className={`bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-xs font-mono font-bold text-slate-600 dark:text-slate-300 ${textStyle}`}>
+                                                                {(d.startTime || '09:00').substring(0, 5)}
+                                                            </div>
+                                                            {!isFinished && category.kind === 'hearing' && (
+                                                                <Scale size={14} className="text-violet-600 dark:text-violet-400 shrink-0" />
+                                                            )}
+                                                            {conflictWarning && (
+                                                                <span title={conflictWarning} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                                                                    <AlertTriangle size={10} /> Conflito
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="relative z-10" onClick={(e) => e.stopPropagation()}>
+                                                            <StatusDropdown
+                                                                id={d.id}
+                                                                currentStatus={status}
+                                                                onUpdate={(id, s) => updateDeadlineStatus(id, s)}
+                                                            />
+                                                        </div>
                                                     </div>
-                                                    <div className="relative z-10" onClick={(e) => e.stopPropagation()}>
-                                                        <StatusDropdown
-                                                            id={d.id}
-                                                            currentStatus={status}
-                                                            onUpdate={(id, s) => updateDeadlineStatus(id, s)}
-                                                        />
-                                                    </div>
-                                                </div>
-                                                <h3 className={`font-bold mb-2 text-lg leading-tight text-slate-900 dark:text-white ${textStyle}`}>{d.title}</h3>
+                                                    <h3 className={`font-bold mb-2 text-lg leading-tight text-slate-900 dark:text-white ${textStyle}`}>{renderActivityTitle(d.title)}</h3>
                                                 {relatedCase && (
                                                     <div className="flex flex-col gap-1 mb-3">
                                                         <div className="bg-slate-50 dark:bg-dark-900 border border-slate-100 dark:border-slate-700 rounded-lg px-2 py-1 w-fit">
@@ -1691,6 +2099,7 @@ export const Deadlines: React.FC = () => {
                                     })}
                                 </div>
                             </div>
+                            </React.Fragment>
                         );
                     })}
                 </div>
