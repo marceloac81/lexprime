@@ -1,8 +1,9 @@
 
 import { Holiday } from '../types';
 
-// Static holidays (Brazil 2024/2025) - Exported to serve as default
+// Static national holidays (Brazil 2024-2027) - Exported to serve as safe additive catalog
 export const DEFAULT_HOLIDAYS: Holiday[] = [
+  // 2024
   { date: '2024-01-01', name: 'Confraternização Universal' },
   { date: '2024-02-12', name: 'Carnaval' },
   { date: '2024-02-13', name: 'Carnaval' },
@@ -18,7 +19,63 @@ export const DEFAULT_HOLIDAYS: Holiday[] = [
   { date: '2024-12-25', name: 'Natal' },
   // 2025
   { date: '2025-01-01', name: 'Confraternização Universal' },
+  { date: '2025-03-03', name: 'Carnaval' },
+  { date: '2025-03-04', name: 'Carnaval' },
+  { date: '2025-04-18', name: 'Paixão de Cristo' },
+  { date: '2025-04-21', name: 'Tiradentes' },
+  { date: '2025-05-01', name: 'Dia do Trabalho' },
+  { date: '2025-06-19', name: 'Corpus Christi' },
+  { date: '2025-09-07', name: 'Independência do Brasil' },
+  { date: '2025-10-12', name: 'Nossa Senhora Aparecida' },
+  { date: '2025-11-02', name: 'Finados' },
+  { date: '2025-11-15', name: 'Proclamação da República' },
+  { date: '2025-11-20', name: 'Dia da Consciência Negra' },
+  { date: '2025-12-25', name: 'Natal' },
+  // 2026
+  { date: '2026-01-01', name: 'Confraternização Universal' },
+  { date: '2026-02-16', name: 'Carnaval' },
+  { date: '2026-02-17', name: 'Carnaval' },
+  { date: '2026-04-03', name: 'Paixão de Cristo' },
+  { date: '2026-04-21', name: 'Tiradentes' },
+  { date: '2026-05-01', name: 'Dia do Trabalho' },
+  { date: '2026-06-04', name: 'Corpus Christi' },
+  { date: '2026-09-07', name: 'Independência do Brasil' },
+  { date: '2026-10-12', name: 'Nossa Senhora Aparecida' },
+  { date: '2026-11-02', name: 'Finados' },
+  { date: '2026-11-15', name: 'Proclamação da República' },
+  { date: '2026-11-20', name: 'Dia da Consciência Negra' },
+  { date: '2026-12-25', name: 'Natal' },
+  // 2027
+  { date: '2027-01-01', name: 'Confraternização Universal' },
+  { date: '2027-02-08', name: 'Carnaval' },
+  { date: '2027-02-09', name: 'Carnaval' },
+  { date: '2027-03-26', name: 'Paixão de Cristo' },
+  { date: '2027-04-21', name: 'Tiradentes' },
+  { date: '2027-05-01', name: 'Dia do Trabalho' },
+  { date: '2027-05-27', name: 'Corpus Christi' },
+  { date: '2027-09-07', name: 'Independência do Brasil' },
+  { date: '2027-10-12', name: 'Nossa Senhora Aparecida' },
+  { date: '2027-11-02', name: 'Finados' },
+  { date: '2027-11-15', name: 'Proclamação da República' },
+  { date: '2027-11-20', name: 'Dia da Consciência Negra' },
+  { date: '2027-12-25', name: 'Natal' },
 ];
+
+export const generateRecessoForense = (startYear: number): Holiday[] => {
+  const result: Holiday[] = [];
+  const start = new Date(Date.UTC(startYear, 11, 20)); // Dec 20
+  const end = new Date(Date.UTC(startYear + 1, 0, 20)); // Jan 20
+  const cur = new Date(start);
+
+  while (cur <= end) {
+    result.push({
+      date: cur.toISOString().split('T')[0],
+      name: 'Recesso Forense (Art. 220 CPC)',
+    });
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return result;
+};
 
 export const formatDate = (dateStr: string): string => {
   if (!dateStr) return '';
@@ -47,17 +104,26 @@ export const isWeekend = (date: Date): boolean => {
   return day === 0 || day === 6; // 0 = Sunday, 6 = Saturday
 };
 
-// Modified to accept custom holidays list
+export const isRecessoForense = (date: Date): boolean => {
+  if (isNaN(date.getTime())) return false;
+  const month = date.getUTCMonth() + 1; // 1..12
+  const day = date.getUTCDate(); // 1..31
+  return (month === 12 && day >= 20) || (month === 1 && day <= 20);
+};
+
+// Modified to accept custom holidays list + automatic Art. 220 CPC recesso (Dec 20 - Jan 20, inclusive)
 export const isHoliday = (date: Date, customHolidays: Holiday[] = DEFAULT_HOLIDAYS): string | null => {
   if (isNaN(date.getTime())) return null;
   const dateString = date.toISOString().split('T')[0];
 
-  // REMOVED HARDCODED RECESSO FORENSE LOGIC
-  // The user wants strict adherence to the holiday list. 
-  // If Recesso applies, it must be present in the customHolidays array.
-
   const holiday = customHolidays.find(h => h.date === dateString);
-  return holiday ? holiday.name : null;
+  if (holiday) return holiday.name;
+
+  if (isRecessoForense(date)) {
+    return 'Recesso Forense (Art. 220 CPC)';
+  }
+
+  return null;
 };
 
 // Helper to get day name
@@ -116,7 +182,7 @@ export const calculateDeadline = (
 
   // CPC Rule: Exclude start day (Day 0)
   logs.push(`Dia de início (excluído): ${formattedStart} (${startDayName})`);
-  current.setDate(current.getDate() + 1);
+  current.setUTCDate(current.getUTCDate() + 1);
 
   let count = 0;
 
@@ -142,7 +208,7 @@ export const calculateDeadline = (
 
       // Move to next day if we haven't finished counting
       if (count < days) {
-        current.setDate(current.getDate() + 1);
+        current.setUTCDate(current.getUTCDate() + 1);
       }
     }
   } else {
@@ -156,7 +222,7 @@ export const calculateDeadline = (
       logs.push(`${formattedDate} (${dayName}): Dia corrido ${count}/${days}`);
       simulation.push({ date: formattedDate, label: dayName, isCounted: true, count, reason: 'calendar' });
 
-      if (count < days) current.setDate(current.getDate() + 1);
+      if (count < days) current.setUTCDate(current.getUTCDate() + 1);
     }
   }
 
@@ -179,7 +245,7 @@ export const calculateDeadline = (
         isCounted: false,
         reason: holidayName ? 'holiday' : 'weekend'
       });
-      current.setDate(current.getDate() + 1);
+      current.setUTCDate(current.getUTCDate() + 1);
     } else {
       extensionNeeded = false;
     }
@@ -197,10 +263,10 @@ export const getBusinessDaysDiff = (start: Date, end: Date, customHolidays: Holi
   let count = 0;
   let cur = new Date(start);
   while (cur < end) {
-    const day = cur.getDay();
+    const day = cur.getUTCDay();
     const holiday = isHoliday(cur, customHolidays);
     if (day !== 0 && day !== 6 && !holiday) count++;
-    cur.setDate(cur.getDate() + 1);
+    cur.setUTCDate(cur.getUTCDate() + 1);
   }
   return count;
 };

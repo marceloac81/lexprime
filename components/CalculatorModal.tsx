@@ -87,10 +87,11 @@ const MiniCalendar: React.FC<{ date: Date }> = ({ date }) => {
 
 export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases, onSave, initialDate, initialData, initialCaseSearch, holidays, onDelete, currentUser, teamMembers = [] }) => {
     // Default Initialization
-    const [startDate, setStartDate] = useState(initialData?.startDate || initialDate || new Date().toISOString().split('T')[0]);
+    const [startDate, setStartDate] = useState(initialData?.startDate || initialData?.dueDate || initialDate || new Date().toISOString().split('T')[0]);
     const [startTime, setStartTime] = useState(initialData?.startTime || '18:00');
-    const [days, setDays] = useState(initialData?.days !== undefined ? initialData.days : 5);
+    const [days, setDays] = useState(initialData?.days !== undefined ? initialData.days : (initialData ? 0 : 5));
     const [type, setType] = useState<'business' | 'calendar'>(initialData?.countType || 'business');
+    const [hasModifiedCalc, setHasModifiedCalc] = useState<boolean>(!initialData);
 
     const [title, setTitle] = useState(initialData?.title || '');
     const [isActivityDropdownOpen, setIsActivityDropdownOpen] = useState(false);
@@ -264,6 +265,21 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
         }
     }, [selectedCaseId, cases]);
 
+    // Preserve existing saved dueDate unless user explicitly modifies calculation parameters
+    const isPreservingSavedDate = Boolean(initialData?.dueDate && !hasModifiedCalc);
+    const calculatedDueDateStr = result ? result.date.toISOString().split('T')[0] : '';
+    const effectiveDueDateStr = isPreservingSavedDate && initialData?.dueDate
+        ? initialData.dueDate
+        : (calculatedDueDateStr || startDate);
+    const effectiveDueDateObj = React.useMemo(() => {
+        if (isPreservingSavedDate && initialData?.dueDate) {
+            const parsed = new Date(`${initialData.dueDate}T00:00:00Z`);
+            if (!isNaN(parsed.getTime())) return parsed;
+        }
+        return result?.date || new Date(`${effectiveDueDateStr}T00:00:00Z`);
+    }, [isPreservingSavedDate, initialData?.dueDate, result, effectiveDueDateStr]);
+    const hasRecalcDifference = Boolean(isPreservingSavedDate && calculatedDueDateStr && initialData?.dueDate && calculatedDueDateStr !== initialData.dueDate);
+
     const handleSave = () => {
         const validationErrors = [];
         if (!title) validationErrors.push("Campo 'Atividade' é obrigatório.");
@@ -285,7 +301,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
         onSave({
             id: initialData ? initialData.id : Date.now().toString(),
             title,
-            dueDate: result.date.toISOString().split('T')[0],
+            dueDate: effectiveDueDateStr,
             isDone: isDone,
             status: status,
             priority: initialData?.priority || 'Medium',
@@ -629,7 +645,10 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                                             key={i}
                                             onClick={() => {
                                                 setTitle(item.label);
-                                                if (item.days !== undefined) setDays(item.days);
+                                                if (item.days !== undefined) {
+                                                    setDays(item.days);
+                                                    setHasModifiedCalc(true);
+                                                }
                                                 setIsActivityDropdownOpen(false);
                                             }}
                                             className="py-1.5 px-3 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer border-b border-slate-50 dark:border-slate-700/50 last:border-0 flex items-center justify-between text-xs md:text-sm text-slate-700 dark:text-slate-200"
@@ -666,7 +685,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Data Inicial</label>
                                 <input type="date" className="w-full py-2 px-3 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white"
-                                    value={startDate} onChange={e => setStartDate(e.target.value)} />
+                                    value={startDate} onChange={e => { setStartDate(e.target.value); setHasModifiedCalc(true); }} />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Hora</label>
@@ -695,14 +714,14 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                                         min="0"
                                         className="w-16 sm:w-20 py-2 px-2.5 text-sm font-semibold rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white focus:ring-2 focus:ring-primary-500"
                                         value={days}
-                                        onChange={e => setDays(Number(e.target.value))}
+                                        onChange={e => { setDays(Number(e.target.value)); setHasModifiedCalc(true); }}
                                     />
                                     <div className="flex items-center gap-1 flex-1">
                                         {QUICK_DAYS.map(d => (
                                             <button
                                                 key={d}
                                                 type="button"
-                                                onClick={() => setDays(d)}
+                                                onClick={() => { setDays(d); setHasModifiedCalc(true); }}
                                                 className={`flex-1 py-2 px-1.5 rounded-lg text-xs font-bold border transition-all active:scale-95 ${
                                                     days === d
                                                         ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-500/20'
@@ -719,7 +738,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                             <div className="col-span-5">
                                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-0.5">Contagem</label>
                                 <select className="w-full py-2 px-2.5 text-sm rounded-lg bg-slate-50 dark:bg-dark-900 border border-slate-200 dark:border-slate-700 outline-none dark:text-white"
-                                    value={type} onChange={e => setType(e.target.value as any)}>
+                                    value={type} onChange={e => { setType(e.target.value as any); setHasModifiedCalc(true); }}>
                                     <option value="business">Dias Úteis (CPC)</option>
                                     <option value="calendar">Dias Corridos</option>
                                 </select>
@@ -765,6 +784,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                                                     setCustomSuspensions(prev => [...prev, {date: suspensionDate, description: suspensionDesc}]); 
                                                     setSuspensionDate(''); 
                                                     setSuspensionDesc(''); 
+                                                    setHasModifiedCalc(true);
                                                 } 
                                             }} 
                                             className="p-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-white rounded-lg transition-colors flex items-center justify-center shrink-0 aspect-square"
@@ -780,7 +800,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                                                         <span className="font-bold text-rose-500">{formatDate(s.date)}</span> 
                                                         <span className="text-slate-600 dark:text-slate-400">{s.description || 'Suspensão Específica'}</span>
                                                     </div>
-                                                    <button type="button" onClick={() => setCustomSuspensions(prev => prev.filter((_, i) => i !== idx))} className="text-slate-400 hover:text-rose-500 transition-colors p-0.5 rounded hover:bg-rose-50"><X size={13} /></button>
+                                                    <button type="button" onClick={() => { setCustomSuspensions(prev => prev.filter((_, i) => i !== idx)); setHasModifiedCalc(true); }} className="text-slate-400 hover:text-rose-500 transition-colors p-0.5 rounded hover:bg-rose-50"><X size={13} /></button>
                                                 </div>
                                             ))}
                                         </div>
@@ -811,15 +831,24 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                                 <div className="flex-1">
                                     <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Vencimento Final</h3>
                                     <div className="flex items-center gap-4 bg-white dark:bg-dark-800 p-3.5 rounded-2xl ring-1 ring-blue-100 dark:ring-blue-900/30 shadow-lg shadow-blue-500/5">
-                                        <MiniCalendar date={result.date} />
+                                        <MiniCalendar date={effectiveDueDateObj} />
                                         <div>
                                             <p className="text-2xl md:text-3xl font-black text-blue-600 dark:text-blue-400 tracking-tight leading-none mb-1">
-                                                {formatDate(result.date.toISOString().split('T')[0])}
+                                                {formatDate(effectiveDueDateStr)}
                                             </p>
                                             <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
                                                 <Check size={14} className="text-blue-500" />
-                                                <span>DATA CALCULADA (CPC)</span>
+                                                <span>{isPreservingSavedDate ? 'DATA SALVA PRESERVADA' : 'DATA CALCULADA (CPC)'}</span>
                                             </div>
+                                            {hasRecalcDifference && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setHasModifiedCalc(true)}
+                                                    className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700/50 hover:bg-amber-100 transition-colors"
+                                                >
+                                                    <RotateCcw size={10} /> Recalcular pelo CPC
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -908,6 +937,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                     onSelect={(dias, descricao) => {
                         setDays(dias);
                         setTitle(descricao);
+                        setHasModifiedCalc(true);
                         setShowCpcCatalog(false);
                     }}
                 />
@@ -920,7 +950,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({ onClose, cases
                     notificationDate={startDate}
                     days={days}
                     countType={type}
-                    deadlineDate={result.date.toISOString().split('T')[0]}
+                    deadlineDate={effectiveDueDateStr}
                     holidays={mergedHolidays}
                     title={title}
                 />

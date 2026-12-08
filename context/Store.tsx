@@ -11,7 +11,7 @@ interface StoreContextType {
   addCase: (c: Case) => void;
   updateCase: (c: Case) => void;
   deleteCase: (id: string) => void;
-  importCases: (newCases: Case[]) => void;
+  importCases: (newCases: Case[]) => Promise<{ added: number; skipped: number }>;
   clearCases: () => void;
 
   clients: Client[];
@@ -19,7 +19,7 @@ interface StoreContextType {
   addClient: (c: Client) => void;
   updateClient: (c: Client) => void;
   deleteClient: (id: string) => void;
-  importClients: (newClients: Client[]) => void;
+  importClients: (newClients: Client[]) => Promise<{ added: number; skipped: number }>;
   clearClients: () => void;
 
   teamMembers: TeamMember[];
@@ -27,7 +27,7 @@ interface StoreContextType {
   addTeamMember: (t: TeamMember) => void;
   updateTeamMember: (t: TeamMember) => void;
   deleteTeamMember: (id: string) => void;
-  importTeamMembers: (newMembers: TeamMember[]) => void;
+  importTeamMembers: (newMembers: TeamMember[]) => Promise<{ added: number; skipped: number }>;
   clearTeamMembers: () => void;
 
   deadlines: Deadline[];
@@ -37,17 +37,20 @@ interface StoreContextType {
   toggleDeadline: (id: string) => void;
   updateDeadlineStatus: (id: string, status: 'Pending' | 'Done' | 'Canceled') => void;
   deleteDeadline: (id: string) => void;
-  importDeadlines: (newDeadlines: Deadline[]) => void;
+  importDeadlines: (newDeadlines: Deadline[]) => Promise<{ added: number; skipped: number }>;
   clearDeadlines: () => void;
 
   appointments: Appointment[];
   addAppointment: (a: Appointment) => void;
-  importAppointments: (newAppointments: Appointment[]) => void;
+  importAppointments: (newAppointments: Appointment[]) => Promise<{ added: number; skipped: number }>;
 
-  holidays: Holiday[]; // New
+  holidays: Holiday[];
   setHolidays: React.Dispatch<React.SetStateAction<Holiday[]>>;
-  importHolidays: (newHolidays: Holiday[]) => void; // New
-  resetHolidays: () => void; // New
+  addHoliday: (holiday: { date: string; name: string }) => Promise<boolean>;
+  updateHoliday: (idOrOldDate: string, updated: { date: string; name: string }) => Promise<boolean>;
+  deleteHoliday: (idOrDate: string) => Promise<void>;
+  importHolidays: (newHolidays: Holiday[]) => Promise<{ added: number; skipped: number }>;
+  resetHolidays: () => Promise<void>;
 
   receipts: Receipt[];
   addReceipt: (r: Receipt) => Promise<void>;
@@ -859,18 +862,88 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const importCases = (newCases: Case[]) => {
-    setCases(prev => {
-      const existingNumbers = new Set(prev.map(c => c.number.replace(/\D/g, '')));
-      const toAdd = newCases.filter(c => !existingNumbers.has(c.number.replace(/\D/g, '')));
-      const added = toAdd.length;
-      if (added > 0) {
-        addNotification(`${added} novos processos importados.`, 'success');
-      } else {
-        addNotification(`Nenhum processo novo encontrado na importação.`, 'info');
+  const importCases = async (newCases: Case[]): Promise<{ added: number; skipped: number }> => {
+    const existingNumbers = new Set(cases.map(c => (c.number || '').replace(/\D/g, '') || (c.number || '').trim().toLowerCase()));
+    const existingIds = new Set(cases.map(c => c.id));
+    const validClientIds = new Set(clients.map(c => c.id));
+    const nowIso = new Date().toISOString();
+
+    const toAdd: Case[] = [];
+    for (const raw of newCases) {
+      const numKey = (raw.number || '').replace(/\D/g, '') || (raw.number || '').trim().toLowerCase();
+      if (!numKey || existingNumbers.has(numKey)) continue;
+      existingNumbers.add(numKey);
+
+      const id = raw.id && isUUID(raw.id) && !existingIds.has(raw.id) ? raw.id : crypto.randomUUID();
+      existingIds.add(id);
+
+      let resolvedClientId = raw.clientId && isUUID(raw.clientId) ? raw.clientId : '';
+      if (!resolvedClientId || !validClientIds.has(resolvedClientId)) {
+        const matchedClient = clients.find(c => c.name.trim().toLowerCase() === (raw.clientName || '').trim().toLowerCase());
+        resolvedClientId = matchedClient && isUUID(matchedClient.id) ? matchedClient.id : '';
       }
-      return [...toAdd, ...prev];
-    });
+
+      toAdd.push({
+        ...raw,
+        id,
+        clientId: resolvedClientId || undefined,
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    const skipped = newCases.length - toAdd.length;
+    if (toAdd.length === 0) {
+      addNotification('Nenhum processo novo encontrado na importação.', 'info');
+      return { added: 0, skipped };
+    }
+
+    const allValidCaseIds = new Set([...cases.map(c => c.id), ...toAdd.map(c => c.id)]);
+
+    setIsLoading(true);
+    try {
+      const payload = toAdd.map(c => ({
+        id: c.id,
+        number: c.number,
+        title: c.title,
+        client_id: c.clientId && validClientIds.has(c.clientId) ? toUUID(c.clientId) : null,
+        client_name: c.clientName,
+        client_position: c.clientPosition || 'Ativo',
+        opposing_party: c.opposingParty || '',
+        court: c.court || '',
+        uf: c.uf || '',
+        city: c.city || '',
+        area: c.area || '',
+        folder_number: c.folderNumber || null,
+        parent_id: c.parentId && allValidCaseIds.has(c.parentId) ? toUUID(c.parentId) : null,
+        related_type: c.relatedType || null,
+        value: c.value || 0,
+        value_date: c.valueDate || null,
+        status: c.status || CaseStatus.Active,
+        last_update: c.lastUpdate || nowIso,
+        tags: c.tags || [],
+        tribunal: c.tribunal || null,
+        subject: c.subject || null,
+        probability: c.probability || null,
+        description: c.description || '',
+        occurrences: c.occurrences || [],
+        history: c.history || [],
+        created_at: c.createdAt || nowIso,
+        updated_at: nowIso,
+      }));
+
+      const { error } = await supabase.from('cases').upsert(payload, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw error;
+
+      setCases(prev => [...toAdd, ...prev]);
+      addNotification(`${toAdd.length} novos processos importados e salvos!`, 'success');
+      return { added: toAdd.length, skipped };
+    } catch (err: any) {
+      addNotification(`Erro ao importar processos: ${err.message}`, 'warning');
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const clearCases = () => {
@@ -1000,28 +1073,83 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const importClients = (newClients: Client[]) => {
-    setClients(prev => {
-      // Logical Key: Document (CPF/CNPJ) sanitized, or Name if document is empty
-      const existingKeys = new Set(prev.map(c => {
-        const doc = c.document?.replace(/\D/g, '');
-        return doc || `name:${c.name.toLowerCase().trim()}`;
+  const importClients = async (newClients: Client[]): Promise<{ added: number; skipped: number }> => {
+    const existingKeys = new Set(clients.map(c => {
+      const doc = c.document?.replace(/\D/g, '');
+      return doc || `name:${c.name.toLowerCase().trim()}`;
+    }));
+    const existingIds = new Set(clients.map(c => c.id));
+    const nowIso = new Date().toISOString();
+
+    const toAdd: Client[] = [];
+    for (const raw of newClients) {
+      const doc = raw.document?.replace(/\D/g, '');
+      const key = doc || `name:${(raw.name || '').toLowerCase().trim()}`;
+      if (!raw.name || existingKeys.has(key)) continue;
+      existingKeys.add(key);
+
+      const id = raw.id && isUUID(raw.id) && !existingIds.has(raw.id) ? raw.id : crypto.randomUUID();
+      existingIds.add(id);
+
+      toAdd.push({
+        ...raw,
+        id,
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    const skipped = newClients.length - toAdd.length;
+    if (toAdd.length === 0) {
+      addNotification('Nenhum contato novo encontrado.', 'info');
+      return { added: 0, skipped };
+    }
+
+    setIsLoading(true);
+    try {
+      const payload = toAdd.map(c => ({
+        id: c.id,
+        name: c.name,
+        document: c.document || '',
+        type: c.type || 'Pessoa Física',
+        email: c.email || '',
+        phone: c.phone || '',
+        group_name: c.group || null,
+        nationality: c.nationality || null,
+        marital_status: c.maritalStatus || null,
+        profession: c.profession || null,
+        rg: c.rg || null,
+        birth_date: c.birthDate || null,
+        gender: c.gender || null,
+        representative: c.representative || null,
+        representative_gender: c.representativeGender || null,
+        representative_id: c.representativeId || null,
+        representative_qualification: c.representativeQualification || null,
+        representative_address: c.representativeAddress || null,
+        street: c.street || null,
+        address_number: c.addressNumber || null,
+        complement: c.complement || null,
+        neighborhood: c.neighborhood || null,
+        city: c.city || null,
+        state: c.state || null,
+        zip: c.zip || null,
+        notes: c.notes || null,
+        created_at: c.createdAt || nowIso,
+        updated_at: nowIso,
       }));
 
-      const toAdd = newClients.filter(c => {
-        const doc = c.document?.replace(/\D/g, '');
-        const key = doc || `name:${c.name.toLowerCase().trim()}`;
-        return !existingKeys.has(key);
-      });
+      const { error } = await supabase.from('clients').upsert(payload, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw error;
 
-      const added = toAdd.length;
-      if (added > 0) {
-        addNotification(`${added} novos contatos importados.`, 'success');
-      } else {
-        addNotification(`Nenhum contato novo encontrado.`, 'info');
-      }
-      return [...toAdd, ...prev];
-    });
+      setClients(prev => [...toAdd, ...prev]);
+      addNotification(`${toAdd.length} novos contatos importados e salvos!`, 'success');
+      return { added: toAdd.length, skipped };
+    } catch (err: any) {
+      addNotification(`Erro ao importar contatos: ${err.message}`, 'warning');
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const clearClients = () => setClients([]);
@@ -1142,18 +1270,75 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const importTeamMembers = (newMembers: TeamMember[]) => {
-    setTeamMembers(prev => {
-      const existingEmails = new Set(prev.map(t => t.email.toLowerCase().trim()));
-      const toAdd = newMembers.filter(t => !existingEmails.has(t.email.toLowerCase().trim()));
-      const added = toAdd.length;
-      if (added > 0) {
-        addNotification(`${added} novos membros importados.`, 'success');
-      } else {
-        addNotification(`Todos os membros já existem.`, 'info');
-      }
-      return [...toAdd, ...prev];
-    });
+  const importTeamMembers = async (newMembers: TeamMember[]): Promise<{ added: number; skipped: number }> => {
+    const existingEmails = new Set(teamMembers.map(t => (t.email || '').toLowerCase().trim()));
+    const existingIds = new Set(teamMembers.map(t => t.id));
+    const nowIso = new Date().toISOString();
+
+    const toAdd: TeamMember[] = [];
+    for (const raw of newMembers) {
+      const emailKey = (raw.email || '').toLowerCase().trim();
+      if (!emailKey || existingEmails.has(emailKey)) continue;
+      existingEmails.add(emailKey);
+
+      const id = raw.id && isUUID(raw.id) && !existingIds.has(raw.id) ? raw.id : crypto.randomUUID();
+      existingIds.add(id);
+
+      toAdd.push({
+        ...raw,
+        id,
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    const skipped = newMembers.length - toAdd.length;
+    if (toAdd.length === 0) {
+      addNotification('Todos os membros já existem.', 'info');
+      return { added: 0, skipped };
+    }
+
+    setIsLoading(true);
+    try {
+      const payload = toAdd.map(t => ({
+        id: t.id,
+        name: t.name,
+        role: t.role || 'Membro',
+        email: t.email,
+        phone: t.phone || '',
+        photo_url: t.photo || null,
+        active: t.active ?? true,
+        join_date: t.joinDate || null,
+        oab: t.oab || null,
+        cpf: t.cpf || null,
+        nationality: t.nationality || null,
+        gender: t.gender || null,
+        marital_status: t.maritalStatus || null,
+        address_street: t.addressStreet || null,
+        address_number: t.addressNumber || null,
+        address_complement: t.addressComplement || null,
+        address_neighborhood: t.addressNeighborhood || null,
+        address_city: t.addressCity || null,
+        address_state: t.addressState || null,
+        address_zip: t.addressZip || null,
+        avatar_color: t.avatarColor || null,
+        initials: t.initials || null,
+        created_at: t.createdAt || nowIso,
+        updated_at: nowIso,
+      }));
+
+      const { error } = await supabase.from('team_members').upsert(payload, { onConflict: 'email', ignoreDuplicates: true });
+      if (error) throw error;
+
+      setTeamMembers(prev => [...toAdd, ...prev]);
+      addNotification(`${toAdd.length} novos membros importados e salvos!`, 'success');
+      return { added: toAdd.length, skipped };
+    } catch (err: any) {
+      addNotification(`Erro ao importar equipe: ${err.message}`, 'warning');
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const clearTeamMembers = () => setTeamMembers([]);
@@ -1270,19 +1455,84 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const importDeadlines = (newDeadlines: Deadline[]) => {
-    setDeadlines(prev => {
-      // Logical Key: Title + Date + CaseId (or CaseTitle if CaseId is placeholder)
-      const existingKeys = new Set(prev.map(d => `${d.title}|${d.dueDate}|${d.caseId || d.caseTitle}`));
-      const toAdd = newDeadlines.filter(d => !existingKeys.has(`${d.title}|${d.dueDate}|${d.caseId || d.caseTitle}`));
-      const added = toAdd.length;
-      if (added > 0) {
-        addNotification(`${added} novos prazos importados.`, 'success');
-      } else {
-        addNotification(`Nenhum prazo novo para importar.`, 'info');
+  const importDeadlines = async (newDeadlines: Deadline[]): Promise<{ added: number; skipped: number }> => {
+    const existingKeys = new Set(
+      deadlines.map(d => `${(d.title || '').trim().toLowerCase()}|${d.dueDate}|${d.caseId || d.caseTitle || ''}`)
+    );
+    const existingIds = new Set(deadlines.map(d => d.id));
+    const validCaseIds = new Set(cases.map(c => c.id));
+    const validTeamIds = new Set(teamMembers.map(t => t.id));
+    const nowIso = new Date().toISOString();
+
+    const toAdd: Deadline[] = [];
+    for (const raw of newDeadlines) {
+      const key = `${(raw.title || '').trim().toLowerCase()}|${raw.dueDate}|${raw.caseId || raw.caseTitle || ''}`;
+      if (!raw.title || !raw.dueDate || existingKeys.has(key)) continue;
+      existingKeys.add(key);
+
+      const id = raw.id && isUUID(raw.id) && !existingIds.has(raw.id) ? raw.id : crypto.randomUUID();
+      existingIds.add(id);
+
+      let resolvedCaseId = raw.caseId && validCaseIds.has(raw.caseId) ? raw.caseId : '';
+      if (!resolvedCaseId && raw.caseTitle) {
+        const matched = cases.find(
+          c => c.number === raw.caseTitle || c.title.trim().toLowerCase() === raw.caseTitle?.trim().toLowerCase()
+        );
+        if (matched && isUUID(matched.id)) resolvedCaseId = matched.id;
       }
-      return [...toAdd, ...prev];
-    });
+
+      toAdd.push({
+        ...raw,
+        id,
+        caseId: resolvedCaseId || undefined,
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    const skipped = newDeadlines.length - toAdd.length;
+    if (toAdd.length === 0) {
+      addNotification('Nenhum prazo novo para importar.', 'info');
+      return { added: 0, skipped };
+    }
+
+    setIsLoading(true);
+    try {
+      const payload = toAdd.map(d => ({
+        id: d.id,
+        case_id: d.caseId && validCaseIds.has(d.caseId) ? toUUID(d.caseId) : null,
+        case_title: d.caseTitle || null,
+        customer_name: d.customerName || null,
+        title: d.title,
+        due_date: d.dueDate,
+        start_date: d.startDate || null,
+        start_time: d.startTime || '09:00',
+        days: d.days ?? null,
+        count_type: d.countType || null,
+        status: d.status || 'Pending',
+        is_done: Boolean(d.isDone),
+        priority: d.priority || 'Medium',
+        type: d.type || 'Prazo Processual',
+        court: d.court || null,
+        city: d.city || null,
+        uf: d.uf || null,
+        assigned_ids: (d.assignedIds || []).filter(aid => validTeamIds.has(aid) && isUUID(aid)),
+        created_at: d.createdAt || nowIso,
+        updated_at: nowIso,
+      }));
+
+      const { error } = await supabase.from('deadlines').upsert(payload, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw error;
+
+      setDeadlines(prev => [...toAdd, ...prev]);
+      addNotification(`${toAdd.length} novos prazos importados e salvos!`, 'success');
+      return { added: toAdd.length, skipped };
+    } catch (err: any) {
+      addNotification(`Erro ao importar prazos: ${err.message}`, 'warning');
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const clearDeadlines = () => setDeadlines([]);
@@ -1317,79 +1567,233 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   };
 
-  const importAppointments = (newAppointments: Appointment[]) => {
-    setAppointments(prev => {
-      const existingKeys = new Set(prev.map(a => `${a.title}|${a.date}`));
-      const toAdd = newAppointments.filter(a => !existingKeys.has(`${a.title}|${a.date}`));
-      const added = toAdd.length;
-      if (added > 0) {
-        addNotification(`${added} novos compromissos importados.`, 'success');
-      } else {
-        addNotification(`Nenhum compromisso novo encontrado.`, 'info');
-      }
-      return [...toAdd, ...prev];
-    });
-  };
+  const importAppointments = async (newAppointments: Appointment[]): Promise<{ added: number; skipped: number }> => {
+    const existingKeys = new Set(appointments.map(a => `${(a.title || '').trim().toLowerCase()}|${a.date}`));
+    const existingIds = new Set(appointments.map(a => a.id));
+    const validCaseIds = new Set(cases.map(c => c.id));
+    const nowIso = new Date().toISOString();
 
-  const importHolidays = (newHolidays: Holiday[]) => {
-    setHolidays(prev => {
-      const existingDates = new Set(prev.map(h => h.date));
-      // Filter out existing dates to avoid duplicates
-      const toAdd = newHolidays.filter(h => !existingDates.has(h.date));
+    const toAdd: Appointment[] = [];
+    for (const raw of newAppointments) {
+      const key = `${(raw.title || '').trim().toLowerCase()}|${raw.date}`;
+      if (!raw.title || !raw.date || existingKeys.has(key)) continue;
+      existingKeys.add(key);
 
-      // If we are importing, we should trust the incoming names if they likely have better quality than "Feriado Importado"
-      // However, for simplicity in this flow, we just add new ones. 
-      // The Reset function is the primary fix for bad data.
+      const id = raw.id && isUUID(raw.id) && !existingIds.has(raw.id) ? raw.id : crypto.randomUUID();
+      existingIds.add(id);
 
-      const updated = [...prev, ...toAdd].sort((a, b) => a.date.localeCompare(b.date));
+      toAdd.push({
+        ...raw,
+        id,
+        caseId: raw.caseId && validCaseIds.has(raw.caseId) ? raw.caseId : undefined,
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+    }
 
-      if (toAdd.length > 0) {
-        addNotification(`${toAdd.length} feriados importados.`, 'success');
-        // Trigger generic sync to save these to cloud if needed, 
-        // but typically imports are followed by a sync or auto-save in this architecture.
-        // For now, let's rely on the manual sync or the next auto-sync cycle if implemented.
-      } else {
-        addNotification('Nenhum feriado novo para importar.', 'info');
-      }
-      return updated;
-    });
-  };
-
-  const resetHolidays = async () => {
-    if (!window.confirm('Tem certeza? Isso apagará todos os feriados personalizados e restaurará a lista padrão do sistema.')) {
-      return;
+    const skipped = newAppointments.length - toAdd.length;
+    if (toAdd.length === 0) {
+      addNotification('Nenhum compromisso novo encontrado.', 'info');
+      return { added: 0, skipped };
     }
 
     setIsLoading(true);
     try {
-      // 1. Clear local
-      setHolidays(DEFAULT_HOLIDAYS);
-
-      // 2. Clear Supabase
-      const { error: deleteError } = await supabase.from('holidays').delete().neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all
-      if (deleteError) throw deleteError;
-
-      // 3. Re-insert defaults
-      const payload = DEFAULT_HOLIDAYS.map(h => ({
-        id: crypto.randomUUID(), // Generate new IDs
-        holiday_date: h.date,
-        name: h.name,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+      const payload = toAdd.map(a => ({
+        id: a.id,
+        title: a.title,
+        appointment_date: a.date,
+        type: a.type || 'Reunião',
+        case_id: a.caseId && validCaseIds.has(a.caseId) ? toUUID(a.caseId) : null,
+        description: a.description || null,
+        created_at: a.createdAt || nowIso,
+        updated_at: nowIso,
       }));
 
-      const { error: insertError } = await supabase.from('holidays').insert(payload);
-      if (insertError) throw insertError;
+      const { error } = await supabase.from('appointments').upsert(payload, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw error;
 
-      addNotification('Feriados restaurados com sucesso!', 'success');
+      setAppointments(prev => [...toAdd, ...prev]);
+      addNotification(`${toAdd.length} novos compromissos importados e salvos!`, 'success');
+      return { added: toAdd.length, skipped };
     } catch (err: any) {
-      console.error('Erro ao restaurar feriados:', err);
-      addNotification(`Erro ao restaurar: ${err.message}`, 'warning');
-      // Revert to local default just in case to allow work to continue
-      setHolidays(DEFAULT_HOLIDAYS);
+      addNotification(`Erro ao importar compromissos: ${err.message}`, 'warning');
+      throw err;
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const addHoliday = async (holiday: { date: string; name: string }): Promise<boolean> => {
+    const cleanDate = holiday.date.trim();
+    const cleanName = holiday.name.trim();
+    if (!cleanDate || !cleanName) {
+      addNotification('Informe a data e a descrição do feriado.', 'warning');
+      return false;
+    }
+    if (holidays.some(h => h.date === cleanDate)) {
+      addNotification('Já existe um feriado cadastrado nesta data.', 'warning');
+      return false;
+    }
+
+    const nowIso = new Date().toISOString();
+    const fresh: Holiday = {
+      id: crypto.randomUUID(),
+      date: cleanDate,
+      name: cleanName,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.from('holidays').insert({
+        id: fresh.id,
+        holiday_date: fresh.date,
+        name: fresh.name,
+        created_at: nowIso,
+        updated_at: nowIso,
+      });
+      if (error) throw error;
+
+      setHolidays(prev => [...prev, fresh].sort((a, b) => a.date.localeCompare(b.date)));
+      addNotification('Feriado adicionado com sucesso!', 'success');
+      return true;
+    } catch (err: any) {
+      addNotification(`Erro ao adicionar feriado: ${err.message}`, 'warning');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const updateHoliday = async (idOrOldDate: string, updated: { date: string; name: string }): Promise<boolean> => {
+    const cleanDate = updated.date.trim();
+    const cleanName = updated.name.trim();
+    if (!cleanDate || !cleanName) {
+      addNotification('Informe a data e a descrição do feriado.', 'warning');
+      return false;
+    }
+
+    const target = holidays.find(h => (h.id && h.id === idOrOldDate) || h.date === idOrOldDate);
+    if (!target) return false;
+
+    const duplicateOther = holidays.some(h => h !== target && h.date === cleanDate);
+    if (duplicateOther) {
+      addNotification('Já existe outro feriado cadastrado nesta data.', 'warning');
+      return false;
+    }
+
+    const nowIso = new Date().toISOString();
+    setIsLoading(true);
+    try {
+      let query = supabase.from('holidays').update({
+        holiday_date: cleanDate,
+        name: cleanName,
+        updated_at: nowIso,
+      });
+      query = target.id && isUUID(target.id)
+        ? query.eq('id', target.id)
+        : query.eq('holiday_date', target.date);
+
+      const { error } = await query;
+      if (error) throw error;
+
+      setHolidays(prev =>
+        prev
+          .map(h => (h === target || (target.id && h.id === target.id) || h.date === target.date
+            ? { ...h, date: cleanDate, name: cleanName, updatedAt: nowIso }
+            : h))
+          .sort((a, b) => a.date.localeCompare(b.date))
+      );
+      addNotification('Feriado atualizado com sucesso!', 'success');
+      return true;
+    } catch (err: any) {
+      addNotification(`Erro ao atualizar feriado: ${err.message}`, 'warning');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const deleteHoliday = async (idOrDate: string): Promise<void> => {
+    const target = holidays.find(h => (h.id && h.id === idOrDate) || h.date === idOrDate);
+    if (!target) return;
+
+    setIsLoading(true);
+    try {
+      let query = supabase.from('holidays').delete();
+      query = target.id && isUUID(target.id)
+        ? query.eq('id', target.id)
+        : query.eq('holiday_date', target.date);
+
+      const { error } = await query;
+      if (error) throw error;
+
+      setHolidays(prev => prev.filter(h => !(h === target || (target.id && h.id === target.id) || h.date === target.date)));
+      addNotification('Feriado removido.', 'info');
+    } catch (err: any) {
+      addNotification(`Erro ao remover feriado: ${err.message}`, 'warning');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const importHolidays = async (newHolidays: Holiday[]): Promise<{ added: number; skipped: number }> => {
+    const existingDates = new Set(holidays.map(h => h.date));
+    const existingIds = new Set(holidays.map(h => h.id).filter(Boolean));
+    const nowIso = new Date().toISOString();
+
+    const toAdd: Holiday[] = [];
+    for (const raw of newHolidays) {
+      if (!raw.date || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date) || existingDates.has(raw.date)) continue;
+      existingDates.add(raw.date);
+
+      const id = raw.id && isUUID(raw.id) && !existingIds.has(raw.id) ? raw.id : crypto.randomUUID();
+      existingIds.add(id);
+
+      toAdd.push({
+        id,
+        date: raw.date,
+        name: (raw.name || 'Feriado').trim(),
+        createdAt: raw.createdAt || nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    const skipped = newHolidays.length - toAdd.length;
+    if (toAdd.length === 0) {
+      addNotification('Nenhum feriado novo para adicionar (datas já cadastradas foram preservadas).', 'info');
+      return { added: 0, skipped };
+    }
+
+    setIsLoading(true);
+    try {
+      const payload = toAdd.map(h => ({
+        id: h.id,
+        holiday_date: h.date,
+        name: h.name,
+        created_at: h.createdAt || nowIso,
+        updated_at: nowIso,
+      }));
+
+      const { error } = await supabase.from('holidays').upsert(payload, { onConflict: 'holiday_date', ignoreDuplicates: true });
+      if (error) throw error;
+
+      setHolidays(prev => [...prev, ...toAdd].sort((a, b) => a.date.localeCompare(b.date)));
+      addNotification(`${toAdd.length} feriados adicionados com segurança!`, 'success');
+      return { added: toAdd.length, skipped };
+    } catch (err: any) {
+      addNotification(`Erro ao salvar feriados: ${err.message}`, 'warning');
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Safe additive merge for backwards compatibility (never deletes existing holidays)
+  const resetHolidays = async () => {
+    await importHolidays(DEFAULT_HOLIDAYS);
   };
 
   const toggleTheme = () => {
@@ -1516,6 +1920,10 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const finalAppointments = updateRefs(sAppointments.newList, 'caseId');
     const finalHolidays = sHolidays.newList;
 
+    const validClientIds = new Set(finalClients.map(c => c.id));
+    const validCaseIds = new Set(finalCases.map(c => c.id));
+    const validTeamIds = new Set(finalTeam.map(t => t.id));
+
     // Update state if changed
     if (idMap.size > 0 || sClients.changed || sCases.changed || sTeam.changed || sDeadlines.changed || sAppointments.changed || sHolidays.changed) {
       setClients(finalClients);
@@ -1570,7 +1978,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           id: c.id,
           number: c.number,
           title: c.title,
-          client_id: toUUID(c.clientId),
+          client_id: c.clientId && validClientIds.has(c.clientId) ? toUUID(c.clientId) : null,
           client_name: c.clientName,
           client_position: c.clientPosition,
           opposing_party: c.opposingParty,
@@ -1579,13 +1987,16 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           city: c.city,
           area: c.area,
           folder_number: c.folderNumber || null,
-          parent_id: toUUID(c.parentId),
+          parent_id: c.parentId && validCaseIds.has(c.parentId) ? toUUID(c.parentId) : null,
           related_type: c.relatedType || null,
           value: c.value,
           value_date: c.valueDate || null,
           status: c.status,
           last_update: c.lastUpdate,
           tags: c.tags,
+          ...(c.tribunal !== undefined ? { tribunal: c.tribunal || null } : {}),
+          ...(c.subject !== undefined ? { subject: c.subject || null } : {}),
+          ...(c.probability !== undefined ? { probability: c.probability || null } : {}),
           description: c.description,
           occurrences: c.occurrences,
           history: c.history,
@@ -1600,7 +2011,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (finalDeadlines.length > 0) {
         const payload = finalDeadlines.map(d => ({
           id: d.id,
-          case_id: toUUID(d.caseId),
+          case_id: d.caseId && validCaseIds.has(d.caseId) ? toUUID(d.caseId) : null,
           case_title: d.caseTitle,
           customer_name: d.customerName,
           title: d.title,
@@ -1618,7 +2029,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           uf: d.uf,
           created_at: d.createdAt,
           updated_at: d.updatedAt,
-          assigned_ids: d.assignedIds || []
+          assigned_ids: (d.assignedIds || [])
+            .map(aid => (idMap.has(aid) ? idMap.get(aid)! : aid))
+            .filter(aid => validTeamIds.has(aid) && isUUID(aid))
         }));
         const { error } = await supabase.from('deadlines').upsert(payload, { onConflict: 'id' });
         if (error) throw error;
@@ -1663,7 +2076,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           title: a.title,
           appointment_date: a.date,
           type: a.type,
-          case_id: toUUID(a.caseId),
+          case_id: a.caseId && validCaseIds.has(a.caseId) ? toUUID(a.caseId) : null,
           description: a.description,
           created_at: a.createdAt,
           updated_at: a.updatedAt
@@ -1672,16 +2085,22 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         if (error) throw error;
       }
 
-      // Holidays
+      // Holidays (deduplicated by date, upserted safely on holiday_date)
       if (finalHolidays.length > 0) {
-        const payload = finalHolidays.map(h => ({
+        const uniqueHolidayMap = new Map<string, Holiday>();
+        for (const h of finalHolidays) {
+          if (h.date && !uniqueHolidayMap.has(h.date)) {
+            uniqueHolidayMap.set(h.date, h);
+          }
+        }
+        const payload = Array.from(uniqueHolidayMap.values()).map(h => ({
           id: h.id,
           holiday_date: h.date,
           name: h.name,
           created_at: h.createdAt,
           updated_at: h.updatedAt
         }));
-        const { error } = await supabase.from('holidays').upsert(payload, { onConflict: 'id' });
+        const { error } = await supabase.from('holidays').upsert(payload, { onConflict: 'holiday_date' });
         if (error) throw error;
       }
 
@@ -1771,7 +2190,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       teamMembers, setTeamMembers, addTeamMember, updateTeamMember, deleteTeamMember, importTeamMembers, clearTeamMembers,
       deadlines, setDeadlines, addDeadline, updateDeadline, toggleDeadline, updateDeadlineStatus, deleteDeadline, importDeadlines, clearDeadlines,
       appointments, addAppointment, importAppointments,
-      holidays, setHolidays, importHolidays, resetHolidays,
+      holidays, setHolidays, addHoliday, updateHoliday, deleteHoliday, importHolidays, resetHolidays,
       receipts, addReceipt, updateReceipt, deleteReceipt,
       currentUser, login, signUp, logout,
       theme,

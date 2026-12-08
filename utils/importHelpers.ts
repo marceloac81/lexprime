@@ -1,4 +1,4 @@
-import { Client } from '../types';
+import { ActivityLog, Client } from '../types';
 
 // Helper: Convert to Title Case
 export const toTitleCase = (str: string) => {
@@ -26,7 +26,19 @@ const parseImportDate = (dateStr: string): string => {
     return dateStr;
 };
 
-// Helper: Split a CSV line respecting quoted fields (handles commas/semicolons inside quotes)
+// Helper: Normalize CSV text (strip UTF-8 BOM and handle CRLF/LF)
+const normalizeCSVRows = (text: string): string[] => {
+    if (!text) return [];
+    return text.replace(/^\uFEFF/, '').split(/\r?\n/);
+};
+
+// Helper: Escape a CSV cell safely for Excel and re-import
+const escapeCSVCell = (val: unknown): string => {
+    const str = val === null || val === undefined ? '' : String(val);
+    return `"${str.replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+};
+
+// Helper: Split a CSV line respecting quoted fields (handles commas/semicolons and escaped quotes)
 const splitCSVLine = (line: string, separator: string): string[] => {
     const result: string[] = [];
     let current = '';
@@ -51,9 +63,9 @@ const splitCSVLine = (line: string, separator: string): string[] => {
     }
     result.push(current.trim());
 
-    // Remove surrounding quotes from each field
+    // Remove surrounding quotes from each field if any remain
     return result.map(field => {
-        if (field.startsWith('"') && field.endsWith('"')) {
+        if (field.startsWith('"') && field.endsWith('"') && field.length >= 2) {
             return field.slice(1, -1);
         }
         return field;
@@ -62,7 +74,7 @@ const splitCSVLine = (line: string, separator: string): string[] => {
 
 // Main Parsing Function
 export const parseContactsCSV = (text: string): Client[] => {
-    const rows = text.split('\n');
+    const rows = normalizeCSVRows(text);
     if (rows.length < 2) return [];
 
     const headerRow = rows[0].toLowerCase();
@@ -70,7 +82,7 @@ export const parseContactsCSV = (text: string): Client[] => {
     const separator = isSemi ? ';' : ',';
 
     // Normalize headers: remove quotes, trim, uppercase
-    const headers = rows[0].split(separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
+    const headers = splitCSVLine(rows[0], separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
 
     const map: any = {};
     headers.forEach((h, i) => map[h] = i);
@@ -81,10 +93,7 @@ export const parseContactsCSV = (text: string): Client[] => {
         const rowStr = rows[i].trim();
         if (!rowStr) continue;
 
-        // Split and handle potentially quoted values (basic handling)
-        // Note: For complex CSVs with commas inside quotes, a robust parser logic is better, 
-        // but sticking to split for now as per current simple implementation requirement.
-        const cols = rowStr.split(separator).map(c => c.trim().replace(/"/g, ''));
+        const cols = splitCSVLine(rowStr, separator);
 
         const rawName = cols[map['NOME']];
         if (rawName) {
@@ -177,11 +186,11 @@ export const parseContactsCSV = (text: string): Client[] => {
 };
 
 export const parseCasesCSV = (text: string): any[] => {
-    const rows = text.split('\n');
+    const rows = normalizeCSVRows(text);
     if (rows.length < 2) return [];
 
     const separator = rows[0].includes(';') ? ';' : ',';
-    const headers = rows[0].split(separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
+    const headers = splitCSVLine(rows[0], separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
     const map: any = {};
     headers.forEach((h, i) => map[h] = i);
 
@@ -236,11 +245,11 @@ export const parseCasesCSV = (text: string): any[] => {
 };
 
 export const parseDeadlinesCSV = (text: string): any[] => {
-    const rows = text.split('\n');
+    const rows = normalizeCSVRows(text);
     if (rows.length < 2) return [];
 
     const separator = rows[0].includes(';') ? ';' : ',';
-    const headers = rows[0].split(separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
+    const headers = splitCSVLine(rows[0], separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
     const map: any = {};
     headers.forEach((h, i) => map[h] = i);
 
@@ -248,7 +257,7 @@ export const parseDeadlinesCSV = (text: string): any[] => {
     for (let i = 1; i < rows.length; i++) {
         const rowStr = rows[i].trim();
         if (!rowStr) continue;
-        const cols = rowStr.split(separator).map(c => c.trim().replace(/"/g, ''));
+        const cols = splitCSVLine(rowStr, separator);
         if (cols.length < 2 || !cols[map['ATIVIDADE']]) continue;
 
         const d: any = {
@@ -284,11 +293,11 @@ export const parseDeadlinesCSV = (text: string): any[] => {
 };
 
 export const parseTeamCSV = (text: string): any[] => {
-    const rows = text.split('\n');
+    const rows = normalizeCSVRows(text);
     if (rows.length < 2) return [];
 
     const separator = rows[0].includes(';') ? ';' : ',';
-    const headers = rows[0].split(separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
+    const headers = splitCSVLine(rows[0], separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
     const map: any = {};
     headers.forEach((h, i) => map[h] = i);
 
@@ -296,7 +305,7 @@ export const parseTeamCSV = (text: string): any[] => {
     for (let i = 1; i < rows.length; i++) {
         const row = rows[i].trim();
         if (!row) continue;
-        const cols = row.split(separator).map(c => c.trim().replace(/"/g, ''));
+        const cols = splitCSVLine(row, separator);
         if (cols.length < 3 || !cols[map['EMAIL']]) continue;
 
         parsedMembers.push({
@@ -330,11 +339,11 @@ export const parseTeamCSV = (text: string): any[] => {
 };
 
 export const parseHolidaysCSV = (text: string): any[] => {
-    const rows = text.split('\n');
+    const rows = normalizeCSVRows(text);
     if (rows.length < 2) return [];
 
     const separator = rows[0].includes(';') ? ';' : ',';
-    const headers = rows[0].split(separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
+    const headers = splitCSVLine(rows[0], separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
     const map: any = {};
     headers.forEach((h, i) => map[h] = i);
 
@@ -342,7 +351,7 @@ export const parseHolidaysCSV = (text: string): any[] => {
     for (let i = 1; i < rows.length; i++) {
         const row = rows[i].trim();
         if (!row) continue;
-        const cols = row.split(separator).map(c => c.trim().replace(/"/g, ''));
+        const cols = splitCSVLine(row, separator);
         if (cols.length < 2) continue;
 
         let dateStr = cols[map['DATA']] || '';
@@ -378,11 +387,11 @@ export const parseHolidaysCSV = (text: string): any[] => {
 };
 
 export const parseAppointmentsCSV = (text: string): any[] => {
-    const rows = text.split('\n');
+    const rows = normalizeCSVRows(text);
     if (rows.length < 2) return [];
 
     const separator = rows[0].includes(';') ? ';' : ',';
-    const headers = rows[0].split(separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
+    const headers = splitCSVLine(rows[0], separator).map(h => h.trim().toUpperCase().replace(/"/g, ''));
     const map: any = {};
     headers.forEach((h, i) => map[h] = i);
 
@@ -455,7 +464,7 @@ export const generateContactsCSV = (clients: Client[]): string => {
             c.representativeAddress || '',
             c.notes || '',
             c.createdAt || ''
-        ].map(val => `"${val}"`).join(';'); // Use ; for Excel compatibility in BR
+        ].map(escapeCSVCell).join(';'); // Use ; for Excel compatibility in BR
     });
 
     return [headers.join(';'), ...rows].join('\n');
@@ -497,7 +506,7 @@ export const generateCasesCSV = (cases: any[]): string => {
         c.lastUpdate || '',
         c.createdAt || ''
     ]);
-    return [headers.join(';'), ...rows.map(e => e.map(val => `"${val || ''}"`).join(';'))].join('\n');
+    return [headers.join(';'), ...rows.map(e => e.map(escapeCSVCell).join(';'))].join('\n');
 };
 
 export const generateDeadlinesCSV = (deadlines: any[], cases: any[]): string => {
@@ -527,7 +536,7 @@ export const generateDeadlinesCSV = (deadlines: any[], cases: any[]): string => 
             JSON.stringify(d.assignedIds || [])
         ];
     });
-    return [headers.join(';'), ...rows.map(e => e.map(val => `"${val || ''}"`).join(';'))].join('\n');
+    return [headers.join(';'), ...rows.map(e => e.map(escapeCSVCell).join(';'))].join('\n');
 };
 
 export const generateTeamCSV = (members: any[]): string => {
@@ -544,13 +553,13 @@ export const generateTeamCSV = (members: any[]): string => {
         String(m.active), String(m.isAdmin || false), m.joinDate || '',
         m.avatarColor || '', m.initials || '', m.photo || '', m.createdAt || ''
     ]);
-    return [headers.join(';'), ...rows.map(e => e.map(val => `"${val || ''}"`).join(';'))].join('\n');
+    return [headers.join(';'), ...rows.map(e => e.map(escapeCSVCell).join(';'))].join('\n');
 };
 
 export const generateHolidaysCSV = (holidays: any[]): string => {
     const headers = ['ID', 'DATA', 'NOME'];
-    const rows = holidays.map(h => [h.id, h.date, h.name]);
-    return [headers.join(';'), ...rows.map(e => e.map(val => `"${val || ''}"`).join(';'))].join('\n');
+    const rows = holidays.map(h => [h.id || '', h.date, h.name]);
+    return [headers.join(';'), ...rows.map(e => e.map(escapeCSVCell).join(';'))].join('\n');
 };
 
 export const generateAppointmentsCSV = (appointments: any[]): string => {
@@ -558,7 +567,20 @@ export const generateAppointmentsCSV = (appointments: any[]): string => {
     const rows = appointments.map(a => [
         a.id, a.title, a.date, a.type, a.caseId || '', a.description || '', a.createdAt || ''
     ]);
-    return [headers.join(';'), ...rows.map(e => e.map(val => `"${val || ''}"`).join(';'))].join('\n');
+    return [headers.join(';'), ...rows.map(e => e.map(escapeCSVCell).join(';'))].join('\n');
+};
+
+export const generateActivityLogsCSV = (logs: ActivityLog[]): string => {
+    const headers = ['DATA_HORA', 'USUARIO', 'ACAO', 'MODULO', 'REGISTRO_ID', 'DETALHES'];
+    const rows = logs.map(log => [
+        new Date(log.createdAt).toLocaleString('pt-BR'),
+        log.userName,
+        log.action,
+        log.tableName,
+        log.recordId,
+        log.details ? JSON.stringify(log.details) : ''
+    ]);
+    return [headers.join(';'), ...rows.map(row => row.map(escapeCSVCell).join(';'))].join('\n');
 };
 
 export const generateReceiptsCSV = (receipts: any[]): string => {
