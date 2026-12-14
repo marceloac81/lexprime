@@ -424,6 +424,13 @@ export const Deadlines: React.FC = () => {
         return Math.round(Math.abs(b - a) / 86400000);
     };
 
+    const isInRecessoForense = (dateStr: string): boolean => {
+        if (!dateStr || dateStr.length < 10) return false;
+        const month = Number(dateStr.slice(5, 7));
+        const day = Number(dateStr.slice(8, 10));
+        return (month === 12 && day >= 20) || (month === 1 && day <= 20);
+    };
+
     const getCountdownLabel = (dateStr: string): string | null => {
         if (!dateStr || dateStr === todayStr) return null;
         if (dateStr === tomorrowStr) return 'Amanhã';
@@ -432,6 +439,9 @@ export const Deadlines: React.FC = () => {
         const cDays = getCalendarDaysBetween(todayStr, dateStr);
 
         if (dateStr > todayStr) {
+            if (isInRecessoForense(dateStr)) {
+                return cDays === 1 ? 'Amanhã' : `Em ${cDays} dias`;
+            }
             if (bDays > 0) {
                 return bDays === 1 ? 'Em 1 dia útil' : `Em ${bDays} dias úteis`;
             }
@@ -449,13 +459,13 @@ export const Deadlines: React.FC = () => {
     const getRecessoDividerBetween = (
         prevDateStr: string | undefined,
         currDateStr: string
-    ): { yearStart: number; yearEnd: number; mode: 'skipped' | 'entered' } | null => {
+    ): { yearStart: number; yearEnd: number; mode: 'skipped' | 'entered' | 'ended' } | null => {
         if (!prevDateStr || !currDateStr || prevDateStr >= currDateStr) return null;
         const prevYear = Number(prevDateStr.slice(0, 4));
         const currYear = Number(currDateStr.slice(0, 4));
         if (Number.isNaN(prevYear) || Number.isNaN(currYear)) return null;
 
-        for (let y = prevYear; y <= currYear; y++) {
+        for (let y = prevYear - 1; y <= currYear; y++) {
             const recessoStart = `${y}-12-20`;
             const recessoEnd = `${y + 1}-01-20`;
             if (prevDateStr < recessoStart && currDateStr > recessoEnd) {
@@ -463,6 +473,9 @@ export const Deadlines: React.FC = () => {
             }
             if (prevDateStr < recessoStart && currDateStr >= recessoStart && currDateStr <= recessoEnd) {
                 return { yearStart: y, yearEnd: y + 1, mode: 'entered' };
+            }
+            if (prevDateStr >= recessoStart && prevDateStr <= recessoEnd && currDateStr > recessoEnd) {
+                return { yearStart: y, yearEnd: y + 1, mode: 'ended' };
             }
         }
         return null;
@@ -682,6 +695,7 @@ export const Deadlines: React.FC = () => {
     const getDayColor = (dateStr: string) => {
         if (!dateStr || isDarkMode) return "transparent";
         if (dateStr === todayStr) return "#FEF3C7"; // Subtle Amber 100
+        if (isInRecessoForense(dateStr)) return "#F5F3FF"; // Subtle Violet 50 (Recesso Forense)
 
         const parts = dateStr.split('-');
         if (parts.length === 3) {
@@ -1275,6 +1289,7 @@ export const Deadlines: React.FC = () => {
                                 let weekday = '';
                                 let isToday = dateStr === todayStr;
                                 const isPast = dateStr < todayStr;
+                                const isRecessoDate = isInRecessoForense(dateStr);
                                 const totalInGroup = groupItems.length;
                                 const doneInGroup = groupItems.filter(d => getStatus(d) === 'Done').length;
                                 const pendingInGroup = groupItems.filter(d => getStatus(d) === 'Pending').length;
@@ -1296,20 +1311,24 @@ export const Deadlines: React.FC = () => {
                                 return (
                                     <React.Fragment key={dateStr}>
                                         {recessoDivider && (
-                                            <tr className="border-y bg-gradient-to-r from-violet-50 via-purple-50/80 to-violet-50 border-violet-200 text-violet-900">
+                                            <tr className="border-y bg-gradient-to-r from-violet-50 via-purple-50/80 to-violet-50 dark:from-violet-950/50 dark:via-purple-950/40 dark:to-violet-950/50 border-violet-200 dark:border-violet-500/30 text-violet-900 dark:text-violet-200">
                                                 <td colSpan={8} className="py-2 px-4">
                                                     <div className="flex items-center justify-center gap-2.5 text-xs">
-                                                        <Scale size={14} className="text-violet-600 shrink-0" />
+                                                        <Scale size={14} className="text-violet-600 dark:text-violet-300 shrink-0" />
                                                         <span className="font-bold tracking-tight">
                                                             {recessoDivider.mode === 'skipped'
                                                                 ? 'Recesso Forense — Art. 220 CPC'
-                                                                : 'Início do Recesso Forense — Art. 220 CPC'}
+                                                                : recessoDivider.mode === 'ended'
+                                                                    ? 'Término do Recesso Forense — Art. 220 CPC'
+                                                                    : 'Início do Recesso Forense — Art. 220 CPC'}
                                                         </span>
-                                                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/90 text-violet-700 border border-violet-200">
+                                                        <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/90 dark:bg-violet-900/60 text-violet-700 dark:text-violet-200 border border-violet-200 dark:border-violet-500/40">
                                                             20/12/{recessoDivider.yearStart} a 20/01/{recessoDivider.yearEnd}
                                                         </span>
-                                                        <span className="hidden lg:inline text-[11px] text-violet-700/80">
-                                                            • Prazos processuais suspensos
+                                                        <span className="hidden lg:inline text-[11px] text-violet-700/80 dark:text-violet-300/80">
+                                                            {recessoDivider.mode === 'ended'
+                                                                ? `• Retomada dos prazos em 21/01/${recessoDivider.yearEnd}`
+                                                                : '• Prazos processuais suspensos'}
                                                         </span>
                                                     </div>
                                                 </td>
@@ -1317,7 +1336,7 @@ export const Deadlines: React.FC = () => {
                                         )}
 
                                         <tr
-                                            className={`${getDateStyle(dateStr)} border-b-[2.5px] border-t-[3px] border-t-slate-800 dark:border-t-slate-500 ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''}`}
+                                            className={`${getDateStyle(dateStr)} border-b-[2.5px] border-t-[3px] border-t-slate-800 dark:border-t-slate-500 ${isRecessoDate && !isToday ? 'border-l-[3px] border-l-violet-400' : ''} ${isDarkMode ? (isRecessoDate && !isToday ? 'dark:bg-violet-950/25' : isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''}`}
                                             style={!isDarkMode ? { backgroundColor: getHeaderColor(dateStr) } : {}}
                                         >
                                             <td colSpan={8} className="py-1.5 px-4">
@@ -1325,6 +1344,12 @@ export const Deadlines: React.FC = () => {
                                                     <div className="flex items-center gap-2.5 flex-wrap">
                                                         <span className={`text-base ${isToday ? 'font-extrabold' : 'font-bold'}`}>{formattedDate}</span>
                                                         <span className={`opacity-80 font-medium text-xs ${isToday ? 'text-black dark:text-white' : ''}`}>{weekday}</span>
+                                                        {isRecessoDate && (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-500/30">
+                                                                <Scale size={11} />
+                                                                Recesso Forense
+                                                            </span>
+                                                        )}
 
                                                         {countdownLabel && (
                                                             <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
@@ -1386,19 +1411,19 @@ export const Deadlines: React.FC = () => {
                                             const category = getDeadlineCategory(d);
                                             const conflictWarning = !isFinished ? hearingConflictsById.get(d.id) : undefined;
                                             const leftAccentClass = isFinished
-                                                ? 'border-l-[3px] border-l-transparent'
+                                                ? (isRecessoDate && !isToday ? 'border-l-[3px] border-l-violet-300' : 'border-l-[3px] border-l-transparent')
                                                 : category.kind === 'hearing'
                                                     ? 'border-l-[3px] border-l-violet-500'
                                                     : category.kind === 'fatal'
                                                         ? 'border-l-[3px] border-l-rose-500'
-                                                        : 'border-l-[3px] border-l-transparent';
+                                                        : (isRecessoDate && !isToday ? 'border-l-[3px] border-l-violet-400' : 'border-l-[3px] border-l-transparent');
 
                                             return (
                                                 <tr
                                                     key={d.id}
                                                     onClick={() => setSelectedDeadlineId(prev => (prev === d.id ? null : d.id))}
                                                     onDoubleClick={() => handleEditClick(d)}
-                                                    className={`relative ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''} ${
+                                                    className={`relative ${getRowStyle(dateStr)} border-b transition-colors cursor-pointer group ${isDarkMode ? (isRecessoDate && !isToday ? 'dark:bg-violet-950/20' : isAltGroup ? 'dark:bg-dark-800/60' : 'dark:bg-dark-900') : ''} ${
                                                         selectedDeadlineId === d.id
                                                             ? 'ring-2 ring-inset ring-blue-500/60'
                                                             : ''
@@ -1783,6 +1808,7 @@ export const Deadlines: React.FC = () => {
                         let weekday = '';
                         let isToday = dateStr === todayStr;
                         const isPast = dateStr < todayStr;
+                        const isRecessoDate = isInRecessoForense(dateStr);
                         const totalInGroup = groupItems.length;
                         const doneInGroup = groupItems.filter(d => getStatus(d) === 'Done').length;
                         const pendingInGroup = groupItems.filter(d => getStatus(d) === 'Pending').length;
@@ -1807,21 +1833,41 @@ export const Deadlines: React.FC = () => {
                                     <div className="px-3.5 py-2.5 rounded-xl border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 flex flex-col items-center gap-1 text-center">
                                         <div className="inline-flex items-center gap-1.5 text-xs font-bold">
                                             <Scale size={14} className="text-violet-600 dark:text-violet-300" />
-                                            <span>Recesso Forense — Art. 220 CPC</span>
+                                            <span>
+                                                {recessoDivider.mode === 'skipped'
+                                                    ? 'Recesso Forense — Art. 220 CPC'
+                                                    : recessoDivider.mode === 'ended'
+                                                        ? 'Término do Recesso Forense — Art. 220 CPC'
+                                                        : 'Início do Recesso Forense — Art. 220 CPC'}
+                                            </span>
                                         </div>
                                         <span className="text-[11px] font-mono opacity-90">
-                                            20/12/{recessoDivider.yearStart} a 20/01/{recessoDivider.yearEnd} • Prazos suspensos
+                                            20/12/{recessoDivider.yearStart} a 20/01/{recessoDivider.yearEnd} •{' '}
+                                            {recessoDivider.mode === 'ended'
+                                                ? `Retomada em 21/01/${recessoDivider.yearEnd}`
+                                                : 'Prazos suspensos'}
                                         </span>
                                     </div>
                                 )}
 
                                 <div className={`${!isToday ? 'border-t-4 border-slate-800 dark:border-slate-500 pt-4 mt-4' : ''}`}>
                                     <div className={`px-4 py-2 mb-2 rounded-lg shadow-sm space-y-1.5
-                                        ${isToday ? 'bg-amber-400 text-slate-900 border-b-2 border-amber-500' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}
+                                        ${isToday
+                                            ? 'bg-amber-400 text-slate-900 border-b-2 border-amber-500'
+                                            : isRecessoDate
+                                                ? 'bg-violet-50 text-violet-900 border-l-4 border-l-violet-400 dark:bg-violet-950/40 dark:text-violet-200'
+                                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}
                                     `}>
                                         <div className="flex items-center justify-between gap-2">
-                                            <div className={`font-bold ${isToday ? 'text-lg' : ''}`}>
-                                                {formattedDate} <span className="text-sm font-normal opacity-80 capitalize ml-1">{weekday}</span>
+                                            <div className={`font-bold flex items-center gap-1.5 flex-wrap ${isToday ? 'text-lg' : ''}`}>
+                                                <span>{formattedDate}</span>
+                                                <span className="text-sm font-normal opacity-80 capitalize">{weekday}</span>
+                                                {isRecessoDate && (
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-500/30">
+                                                        <Scale size={10} />
+                                                        Recesso Forense
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="flex items-center gap-1.5 shrink-0">
                                                 {countdownLabel && (
