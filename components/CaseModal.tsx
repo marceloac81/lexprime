@@ -107,7 +107,7 @@ export const CaseModal: React.FC<CaseModalProps> = ({
 
     // --- HUD Validator State ---
     type ValidateState = 'idle' | 'scanning' | 'validated';
-    type ValidationResult = 'found_new' | 'found_existing' | 'not_found' | null;
+    type ValidationResult = 'found_new' | 'found_existing' | 'not_found' | 'error' | null;
     const [validateState, setValidateState] = useState<ValidateState>('idle');
     const [validationResult, setValidationResult] = useState<ValidationResult>(null);
     const [existingCase, setExistingCase] = useState<Case | null>(null);
@@ -165,8 +165,10 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                 } else {
                     setValidationResult('not_found');
                 }
-            } catch {
-                setValidationResult('not_found');
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Erro ao consultar DataJud';
+                setDataJudError(msg);
+                setValidationResult('error');
             } finally {
                 setLoadingDataJud(false);
                 setValidateState('validated');
@@ -957,14 +959,14 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                 </div>
                                             </motion.div>
                                         )}
-                                        {validateState === 'validated' && validationResult === 'not_found' && (
+                                        {validateState === 'validated' && (validationResult === 'not_found' || validationResult === 'error') && (
                                             <motion.div
                                                 className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-dark-800/80 backdrop-blur-[2px] rounded-lg"
                                                 initial={{ opacity: 0, scale: 0.8 }}
                                                 animate={{ opacity: 1, scale: 1 }}
                                             >
                                                 <div className="bg-rose-100 dark:bg-rose-900/30 p-2.5 rounded-full text-rose-600 dark:text-rose-400">
-                                                    <Search size={30} strokeWidth={2} />
+                                                    {validationResult === 'error' ? <AlertCircle size={30} strokeWidth={2} /> : <Search size={30} strokeWidth={2} />}
                                                 </div>
                                             </motion.div>
                                         )}
@@ -1064,6 +1066,18 @@ export const CaseModal: React.FC<CaseModalProps> = ({
                                                 </p>
                                                 <p className="text-[11px] text-slate-500 italic leading-snug">
                                                     Você pode prosseguir preenchendo manualmente.
+                                                </p>
+                                            </>
+                                        )}
+
+                                        {validationResult === 'error' && (
+                                            <>
+                                                <h4 className="text-sm text-rose-600 dark:text-rose-400 font-bold mb-1">Erro na Consulta</h4>
+                                                <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-1.5 leading-snug">
+                                                    {dataJudError || 'Não foi possível consultar a API do DataJud no momento.'}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 italic leading-snug">
+                                                    Tente novamente ou preencha manualmente.
                                                 </p>
                                             </>
                                         )}

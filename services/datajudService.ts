@@ -1,7 +1,7 @@
 import { DataJudResponse } from '../types/datajud';
 
-// Chave pública fornecida pelo CNJ (Wiki DataJud)
-const DEFAULT_API_KEY = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==";
+// Chave pública fornecida pelo CNJ (Wiki DataJud: https://datajud-wiki.cnj.jus.br/api-publica/acesso)
+const DEFAULT_API_KEY = "TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw==";
 
 /**
  * Identifica o sufixo da API do tribunal com base nos dígitos J.TR do CNJ
@@ -84,8 +84,7 @@ export const fetchProcessData = async (processNumber: string): Promise<DataJudRe
         const response = await fetch(proxyUrl, {
             method: 'POST',
             headers: {
-                'Authorization': `ApiKey ${DEFAULT_API_KEY}`,
-                'X-API-Key': DEFAULT_API_KEY,
+                'Authorization': `APIKey ${DEFAULT_API_KEY}`,
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify(payload)
